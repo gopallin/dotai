@@ -271,6 +271,37 @@ fi
 T_SKILLMETA=$(mktranscript '{"type":"user","isMeta":true,"message":{"content":[{"type":"text","text":"Base directory for this skill: /x/ground\n\nscope_files: app/Services/ReplenishmentService.php\nGROUNDING_STATUS=PASS"}]}}')
 gate1 "(k11) declaration only in an injected skill body" "$T_SKILLMETA" "src/x.php" "test-k11"
 
+# (k13) a declaration carried by a Bash tool INPUT counts. Mid-turn assistant
+# text is sometimes never written to the JSONL (probed ×4 by 2026-12-01), and
+# sessions had learned to ask the user to paste the declaration instead. A
+# tool_use input is always recorded and is authored by the assistant.
+bash_use() {   # $1 = command (JSON-escaped), $2 = tool name (default Bash)
+  printf '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"%s","input":{"command":"%s"}}]}}' "${2:-Bash}" "$1"
+}
+GROUND_CMD="cat <<'DOTAI_GROUND'\\nscope_files: src/*.php\\nGROUNDING_STATUS=PASS\\nDOTAI_GROUND"
+T_TOOLDECL=$(mktranscript "$(bash_use "$GROUND_CMD")")
+run "(k13) declaration in a DOTAI_GROUND Bash call -> exit 0" "$FEAT" "$T_TOOLDECL" "src/x.php" "test-k13" 0
+run "(k13) its scope_files bind gate 2 -> exit 2"             "$FEAT" "$T_TOOLDECL" "app/x.php" "test-k13b" 2
+# A later DOTAI_GROUND call widens the scope, as a text line would.
+T_TOOLWIDEN=$(mktranscript "$(bash_use "$GROUND_CMD")
+$(bash_use "cat <<'DOTAI_GROUND'\\nscope_files: app/x.php\\nDOTAI_GROUND")")
+run "(k13) a second DOTAI_GROUND call widens -> exit 0"       "$FEAT" "$T_TOOLWIDEN" "app/x.php" "test-k13c" 0
+# Any OTHER Bash command that merely carries the lines declares nothing: a
+# heredoc writing a fixture, or the same body under a different opening line.
+T_FIXTURE=$(mktranscript "$(bash_use "cat > tests/fx.txt <<'EOF'\\nscope_files: src/*.php\\nGROUNDING_STATUS=PASS\\nEOF")")
+gate1 "(k14) fixture heredoc carrying the lines" "$T_FIXTURE" "src/x.php" "test-k14"
+T_LATER=$(mktranscript "$(bash_use "git status\\ncat <<'DOTAI_GROUND'\\nGROUNDING_STATUS=PASS\\nDOTAI_GROUND")")
+gate1 "(k14) DOTAI_GROUND not on the first line" "$T_LATER" "src/x.php" "test-k14b"
+# Only Bash, and only the assistant's call — not another tool's input, and not
+# a user record shaped like one.
+T_OTHERTOOL=$(mktranscript "$(bash_use "$GROUND_CMD" Write)")
+gate1 "(k14) same command on a non-Bash tool" "$T_OTHERTOOL" "src/x.php" "test-k14c"
+T_USERTOOL=$(mktranscript "$(bash_use "$GROUND_CMD" | sed 's/"type":"assistant"/"type":"user"/')")
+gate1 "(k14) tool_use block in a user record" "$T_USERTOOL" "src/x.php" "test-k14d"
+# The output of that very call comes back as a tool_result — still nothing.
+T_ECHOED=$(mktranscript '{"type":"user","message":{"content":[{"type":"tool_result","content":"scope_files: src/*.php\nGROUNDING_STATUS=PASS"}]}}')
+gate1 "(k14) DOTAI_GROUND output echoed in a tool_result" "$T_ECHOED" "src/x.php" "test-k14e"
+
 # (k12) a declaration on its own line still counts when indented.
 T_INDENT=$(mktranscript '{"type":"assistant","message":{"content":[{"type":"text","text":"Grounding:\n  scope_files: src/*.php\n  GROUNDING_STATUS=PASS\n"}]}}')
 run "(k12) indented standalone declaration -> exit 0" "$FEAT" "$T_INDENT" "src/x.php" "test-k12" 0

@@ -206,6 +206,22 @@ GROUNDING_STATUS=SKIP reason=single-line typo fix in error message, no logic/dat
 > The `reason=` is logged by the hook. Overusing `SKIP` defeats the gate and shows up
 > in the skip log as a quality signal — only use it for genuinely trivial edits.
 
+**Claude Code: then repeat the declaration through one Bash call.** Text written
+between tool calls is sometimes never recorded in the transcript, and the hook
+can only read what was recorded. A Bash command always is. The first line must
+be exactly this heredoc opener — any other command carrying the same lines
+declares nothing:
+
+```bash
+cat <<'DOTAI_GROUND'
+scope_files: app/Services/ReplenishmentService.php
+GROUNDING_STATUS=PASS
+DOTAI_GROUND
+```
+
+Widening the scope later works the same way (`scope_files:` lines only). Do not
+ask the user to paste a declaration; that was the workaround before this existed.
+
 ## Marker Contract (read by `grounding-guard.sh` on all three CLIs)
 
 - `GROUNDING_STATUS=PASS` — first non-doc code edit of the session is allowed,
@@ -223,7 +239,8 @@ GROUNDING_STATUS=SKIP reason=single-line typo fix in error message, no logic/dat
 - Bash writes (`echo >`, `sed -i`) bypass both gates: the hook is not registered
   for Bash on any CLI.
 - **Only the conversation's own text declares** (Claude Code): the assistant's
-  text blocks and the user's messages. A marker quoted inside a tool result —
+  text blocks, the user's messages, and the assistant's own `DOTAI_GROUND`
+  Bash call (Step 6). A marker quoted inside a tool result —
   a `cat` of this file, or the hook's own block message fed back — counts for
   nothing. Observed 2026-10-05: the hook's refusal text used to satisfy gate 1
   on the next attempt, and ~40 junk `scope_files:` patterns were lifted from
@@ -242,8 +259,9 @@ GROUNDING_STATUS=SKIP reason=single-line typo fix in error message, no logic/dat
   edit in the **same** response therefore meet the hook before the declaration
   exists on disk — the edit is refused once, and the retry passes. In the same
   probe, two declaration text blocks were never written at all and the session
-  was unblocked by the **user** pasting the declaration. Emit the marker, let
-  the turn end (or at least one tool call complete), then edit.
+  was unblocked by the **user** pasting the declaration. Hence the
+  `DOTAI_GROUND` Bash call in Step 6 (2026-12-01): a tool input is recorded
+  even when the surrounding text is not. Let that call complete, then edit.
 - A file in another repository: gated by **that** repo's branch and declared
   as `../other/…` or absolute (Step 5.5). The first edit into it is refused
   once with its rules attached.

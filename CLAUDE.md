@@ -477,7 +477,25 @@ twice. Both times the session was unblocked by the user pasting the
 declaration. So that is now `[probed]` ×3: write the declaration expecting
 the user may need to paste it.
 
-Suites: `tests/grounding-guard.test.sh` (62), `tests/precommit.test.sh` (182), `tests/branch-guard.test.sh` (70),
+**Declaring through a Bash input — 2026-12-01, `[probed]` against a real
+transcript, `[unverified]` as an installed hook.** The paste had become the
+norm: a memory in another project told sessions to ask for it after the second
+refusal, and one asked before editing anything. Missing text was reproduced a
+fourth time in the session that built this (two declarations, neither in the
+JSONL). In that same JSONL every Bash `tool_use` input of the running turn was
+already on disk. So the Claude guard's `scope_source` now also reads an
+assistant Bash call whose command opens with `cat <<'DOTAI_GROUND'`. The fixed
+first line is what keeps a fixture heredoc or a `grep` from declaring; a
+tool_result still counts for nothing, including that call's own output. Both
+refusal messages point there and say not to ask for a paste.
+
+The new guard was run against the live session's transcript and read a
+declaration made this way. It has not been observed after `bash install.sh`.
+Whether `cat <<'DOTAI_GROUND'` runs without a permission prompt in every
+permission mode is also unverified. Codex and agy are unchanged: they scan the
+raw transcript, which already includes tool inputs.
+
+Suites: `tests/grounding-guard.test.sh` (70), `tests/precommit.test.sh` (182), `tests/branch-guard.test.sh` (70),
 `tests/ship-forge-detect.test.sh` (31). To confirm the new paths live:
 
 ```bash
