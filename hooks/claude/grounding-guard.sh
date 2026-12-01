@@ -59,9 +59,10 @@
 #      is on disk — that edit is refused once and the retry passes. Observed
 #      in the same probe: two assistant text blocks carrying the declaration
 #      were never written at all, and the session was unblocked by the USER
-#      pasting the declaration — which is why user text counts below. The
-#      block message says so. Nothing here can read what the harness has not
-#      written.
+#      pasting the declaration — which is why user text counts below. Nothing
+#      here can read what the harness has not written, so since 2026-12-01 a
+#      declaration may also travel as a Bash tool input (see scope_source),
+#      which the harness does write. The block messages point there.
 
 # ── Read input ────────────────────────────────────────────────────────────────
 
@@ -214,12 +215,30 @@ SCOPE_FILE="/tmp/dotai_scope_${SESSION_ID}"
 # isMeta user records are excluded: that is how a skill's body is injected, and
 # /ground's own SKILL.md carries an example declaration on lines of their own —
 # so invoking /ground satisfied gate 1 before any grounding was done (2026-10-31).
+#
+# A third channel, added 2026-12-01: a Bash call the ASSISTANT made whose
+# command opens with the heredoc `cat <<'DOTAI_GROUND'`. Limit #5 above kept
+# recurring — text blocks between tool calls are sometimes never written to the
+# JSONL, so the only declaration that reliably landed was one the user pasted,
+# and sessions had learned to ask for that paste up front. A tool_use INPUT is
+# always recorded (probed in the session that built this: every Bash command of
+# the running turn was already on disk), and it is authored by the assistant —
+# unlike a tool_result, which is whatever a file or this hook's own refusal
+# happened to contain. The fixed opening line keeps an unrelated command that
+# merely carries the words (a fixture heredoc, a grep) from declaring anything.
 scope_source() {
   jq -r '
     select(.type=="assistant" or (.type=="user" and .isMeta != true))
+    | .type as $role
     | .message.content
     | if type=="string" then .
-      else .[]? | select(.type=="text") | .text // empty
+      else .[]?
+        | if .type=="text" then .text // empty
+          elif $role=="assistant" and .type=="tool_use" and .name=="Bash" then
+            (.input.command // empty | strings
+             | select(test("^\\s*cat\\s*<<-?\\s*[^A-Za-z0-9_\\s]?DOTAI_GROUND[^A-Za-z0-9_\\s]?\\s*\\n")))
+          else empty
+          end
       end
   ' "$TRANSCRIPT" 2>/dev/null
 }
@@ -315,8 +334,13 @@ if [[ "$COUNT" -lt 1 ]]; then
     echo "as scope_files: lines, then emit GROUNDING_STATUS=PASS." >&2
     echo "For a genuinely trivial edit, emit: GROUNDING_STATUS=SKIP reason=<why>" >&2
     echo "(Only your own message text counts — not file contents you printed.)" >&2
-    echo "If you emitted the marker in THIS message, the transcript has not caught up" >&2
-    echo "yet: restate it in a short message of its own, then retry the edit." >&2
+    echo "If you already emitted the marker, the harness has not recorded that text" >&2
+    echo "(it sometimes never does). Do not restate it and do not ask the user to" >&2
+    echo "paste it: declare through a Bash call, which is always recorded, then retry —" >&2
+    echo "    cat <<'DOTAI_GROUND'" >&2
+    echo "    scope_files: <path>" >&2
+    echo "    GROUNDING_STATUS=PASS" >&2
+    echo "    DOTAI_GROUND" >&2
     if [[ -n "$FOREIGN_ROOT" ]]; then
       echo "" >&2
       echo "Note: this file belongs to another repository (${FOREIGN_ROOT})." >&2
@@ -420,6 +444,10 @@ echo "  scope_files: ${SCOPE_NAME}    (with a one-line reason why it is needed)"
 echo "If it does not, do not edit it. Extra pages, a second copy of the same" >&2
 echo "override, or a neighbouring layer 'while we are here' is the rework loop" >&2
 echo "this gate exists to stop." >&2
-echo "(If you widened it in THIS message, the transcript has not caught up yet —" >&2
-echo " restate it in a short message of its own, then retry.)" >&2
+echo "(If you already widened it and are still refused, the harness did not record" >&2
+echo " that text. Emit the line through a Bash call instead, then retry:" >&2
+echo "     cat <<'DOTAI_GROUND'" >&2
+echo "     scope_files: ${SCOPE_NAME}" >&2
+echo "     DOTAI_GROUND" >&2
+echo " Do not ask the user to paste it.)" >&2
 exit 2
