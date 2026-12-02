@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# review-gate replaced /ship's Step 2.5 self-review — the agent that wrote the
+# review-gate replaced /deliver's Step 2.5 self-review — the agent that wrote the
 # change grading it — with a Claude Code AGENT hook the harness spawns at
 # `git commit`. It reads the diff with its own tools, so the author decides
 # neither whether it runs nor what it sees.
@@ -12,7 +12,7 @@
 #     (observed in a probe: `git -C <dir> diff` was refused, a clean diff blocked)
 #   - re-installing over its own entry works (an agent hook has no .command,
 #     and `null | test()` once aborted the whole jq merge)
-#   - Codex/agy get no copy (no agent hooks there), and /ship keeps the
+#   - Codex/agy get no copy (no agent hooks there), and /deliver keeps the
 #     self-review only for them
 #
 # Live behaviour (deny on a planted bug, `if` skipping `git status`, compound
@@ -23,7 +23,7 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PROMPT_SRC="$ROOT/hooks/claude/review-gate.prompt.md"
-SHIP="$ROOT/skills/ship/SKILL.md"
+SHIP="$ROOT/skills/deliver/SKILL.md"
 
 PASS=0
 FAIL=0
@@ -191,14 +191,14 @@ for f in "$ROOT/scripts/codex/install.sh" "$ROOT/scripts/agy/install.sh" "$ROOT"
   fi
 done
 
-# ── /ship no longer self-reviews on Claude Code, still does on Codex/agy ──────
+# ── /deliver no longer self-reviews on Claude Code, still does on Codex/agy ──────
 
 grep -q 'Claude Code: skip this step' "$SHIP" && ok \
-  || bad "/ship Step 2.5 no longer tells Claude Code to skip the self-review"
+  || bad "/deliver Step 2.5 no longer tells Claude Code to skip the self-review"
 grep -q 'Codex / agy: run it here' "$SHIP" && ok \
-  || bad "/ship dropped the self-review for Codex/agy — they would have no review at all"
+  || bad "/deliver dropped the self-review for Codex/agy — they would have no review at all"
 grep -qi 'self-review' "$SHIP" && ok \
-  || bad "/ship must label the Codex/agy review a self-review, not an independent one"
+  || bad "/deliver must label the Codex/agy review a self-review, not an independent one"
 
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

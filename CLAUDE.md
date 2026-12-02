@@ -192,11 +192,14 @@ Ran but FAIL? Still cannot stop.
 ├── install.sh                  ← unified installer entry point
 ├── scripts/
 │   ├── claude/
-│   │   └── install.sh          ← Claude Code installer
+│   │   ├── install.sh          ← Claude Code installer
+│   │   └── skill-probe.sh      ← run by the top-level install.sh: asks the CLI which skills/commands it actually loaded and names dotai's that are missing (report only)
 │   ├── codex/
 │   │   └── install.sh          ← Codex CLI installer
-│   └── agy/
-│       └── install.sh          ← Antigravity CLI installer
+│   ├── agy/
+│   │   └── install.sh          ← Antigravity CLI installer
+│   └── lib/
+│       └── retired-skills.sh   ← sourced by all three installers: removes a RENAMED dotai skill's old directory, only when it is dotai's
 ├── commands/
 │   ├── precommit.md            ← /precommit slash command (documents output format + stop-guard contract)
 │   ├── precommit.sh            ← /precommit execution script (tracked project override → tech-stack detection → lint/build/test, or generic mode; outputs PRECOMMIT_STATUS= / PRECOMMIT_MODE=)
@@ -213,8 +216,8 @@ Ran but FAIL? Still cannot stop.
 │   ├── ground/SKILL.md         ← /ground pre-implementation grounding check + scope_files: blast-radius contract (enforced by grounding-guard on every edit)
 │   ├── parallel-design-agents/SKILL.md ← multi-agent workflow to explore different design options
 │   ├── preflight/SKILL.md      ← environment verification checklist before starting work
-│   ├── reviewer-rules/SKILL.md ← single source for the L1/L2/L3 review protocol (used by /ground + /ship)
-│   └── ship/SKILL.md           ← /ship test → L1/L2/L3 review → commit → push → open MR/PR (forge-routed; MR on by default, `--no-mr` / `--release[=name]` / `--target` flip it per run)
+│   ├── reviewer-rules/SKILL.md ← single source for the L1/L2/L3 review protocol (used by /ground + /deliver)
+│   └── deliver/SKILL.md        ← /deliver (was /ship until 2026-12-02 — Claude Code reserves that name) test → L1/L2/L3 review → commit → push → open MR/PR (forge-routed; MR on by default, `--no-mr` / `--release[=name]` / `--target` flip it per run)
 ├── hooks/
 │   ├── hooks.json              ← hook event declarations
 │   ├── claude/
@@ -224,7 +227,7 @@ Ran but FAIL? Still cannot stop.
 │   │   ├── handoff-reminder.sh ← Claude SessionStart hook (after /clear: offer /resume+/handoff or transcript rebuild)
 │   │   ├── secret-redact.sh    ← Claude PostToolUse hook (rewrites Bash output to scrub credentials before the model/transcript sees them)
 │   │   ├── stack-rules.sh      ← Claude SessionStart hook (emits ONLY the detected stack's rules file)
-│   │   ├── review-gate.prompt.md ← Claude PreToolUse AGENT hook prompt (if: Bash(git commit *)): an independent reviewer reads the diff itself and refuses the commit on a concrete defect; replaces /ship's self-review
+│   │   ├── review-gate.prompt.md ← Claude PreToolUse AGENT hook prompt (if: Bash(git commit *)): an independent reviewer reads the diff itself and refuses the commit on a concrete defect; replaces /deliver's self-review
 │   │   └── review-diff.sh      ← review-gate's diff for a sibling repo (`<abs dir> cached|head`); replaces the `Bash(git -C * diff …)` allow rules, whose mid-rule `*` approved any inserted git option
 │   ├── codex/
 │   │   ├── stop-guard.sh       ← Codex CLI Stop event hook
@@ -273,7 +276,7 @@ it has to be intercepted, not requested. Hence:
 - `shared/secret-guard.sh` (PreToolUse) blocks **only** `security dump-keychain`.
   Narrow on purpose: that is the single command whose output contains an
   unbounded set of secrets in *unknown* formats, so redaction has nothing to
-  match on. Targeted `find-generic-password` stays allowed — `/ship` reads the
+  match on. Targeted `find-generic-password` stays allowed — `/deliver` reads the
   GitHub token that way.
 - `claude/secret-redact.sh` (PostToolUse) replaces the tool result via
   `updatedToolOutput`, scrubbing known shapes (`github_pat_`, `ghp_`, `glpat-`,
@@ -301,6 +304,46 @@ security dump-keychain | head -3
 # expect [REDACTED:gitlab-pat] instead of the value:
 echo "glpat-AAAAAAAAAAAAAAAAAAAA"
 ```
+
+**`/ship` is now `/deliver` — a built-in took the name (2026-12-02).** Claude
+Code 2.1.330 reserves `ship`, `ship-local` and `steward` for bundled skills and
+does not load a user skill with one of those names. dotai's `ship` was installed
+correctly and was dead: `/ship` ran the built-in, which wants `gh` (not installed
+here) and fell back to a review that commits nothing. Nothing warned.
+
+A reserved name cannot be overridden. The docs say so, and a personal skill and
+a project skill named `ship` were both `[probed]` absent from the loaded set.
+`disableBundledSkills` would turn off every bundled skill. So the skill was
+renamed on all three CLIs, to keep one name. `deliver` is `[probed]` to load on
+2.1.330 as a project skill. It is `[unverified]` on Codex and agy, and as an
+installed personal skill until `bash install.sh` has run.
+
+Two mechanisms came with it:
+
+- `scripts/lib/retired-skills.sh`, sourced by all three installers, removes the
+  old `ship/` directory. Without it Codex and agy keep a stale `/ship` that
+  still answers. It deletes only when `SKILL.md` says `name: ship` and carries
+  dotai's description; any other `ship` skill is kept and named.
+- `scripts/claude/skill-probe.sh` reads the `skills` / `slash_commands` arrays
+  of the headless init record and names every dotai skill or command that is
+  not there. A static list of reserved names could not have caught this — `ship`
+  was on no list until it was taken. Report only, always exit 0; "could not
+  verify" is a third outcome, never a pass. `[probed]`: run before installing,
+  it named `/deliver` (4 s, one Haiku turn).
+
+Known limits:
+- The arrays hold names, not sources. A built-in that took a name and was still
+  listed under it would pass. Not observed.
+- Claude Code only. Codex and agy have no verified machine-readable listing, so
+  a collision there is found by hand. Do not port the probe as a copy.
+- It runs from the top-level `install.sh`, not `scripts/claude/install.sh`. The
+  suites run that sub-installer directly, and a probe there would make a real
+  CLI call on each run. `DOTAI_SKILL_PROBE=off` skips it.
+- `deliver` is a plain word too and could be taken the same way. The probe would
+  say so at the next install, not before.
+
+`tests/skill-probe.test.sh` (64 assertions, fixtures only — no live CLI call).
+Dated notes below that say `/ship` describe what was true then.
 
 **Where reviewer rules live.** The L1/L2/L3 checklist was inlined in both
 `ground` and `ship` and had already drifted between them, while naming one
@@ -436,9 +479,9 @@ and backend), so instead:
   requires each repo's own PASS on its own tree; a block names the repo and
   the `cd <root> && bash …/precommit.sh` to run.
 - `branch-guard` judges a file edit by the branch of the repo that owns it.
-- `/ship` builds the MR/PR body from `.gitlab/merge_request_templates/Default.md`
+- `/deliver` builds the MR/PR body from `.gitlab/merge_request_templates/Default.md`
   or `.github/pull_request_template.md` when present (the forge applies them
-  only in its web UI), and says one `/ship` ships one repo.
+  only in its web UI), and says one `/deliver` ships one repo.
 
 Two things were **observed live** in the dotai session that built this, so
 they are `[probed]`, not assumed: (1) gate 2 of `grounding-guard` fired for
@@ -495,8 +538,8 @@ Whether `cat <<'DOTAI_GROUND'` runs without a permission prompt in every
 permission mode is also unverified. Codex and agy are unchanged: they scan the
 raw transcript, which already includes tool inputs.
 
-Suites: `tests/grounding-guard.test.sh` (70), `tests/precommit.test.sh` (182), `tests/branch-guard.test.sh` (70),
-`tests/ship-forge-detect.test.sh` (31). To confirm the new paths live:
+Suites: `tests/grounding-guard.test.sh` (70), `tests/precommit.test.sh` (187), `tests/branch-guard.test.sh` (70),
+`tests/deliver-forge-detect.test.sh` (31). To confirm the new paths live:
 
 ```bash
 # 1. from repo A on a feature branch, /ground declaring  scope_files: ../B/app/x.php,
@@ -568,7 +611,7 @@ Known limits:
 - `git -c … commit`, `commit-tree` and scripts are not matched.
 - A sibling repo's own rules files may be unreadable, because they sit outside
   the working dirs. The reviewer is told to say so.
-- Codex/agy have no agent hooks, so `/ship` keeps a self-review there, labelled
+- Codex/agy have no agent hooks, so `/deliver` keeps a self-review there, labelled
   as one.
 
 ⛔ **Never write a precommit script (or a Makefile, or a test runner) into a repo
@@ -578,7 +621,7 @@ agent authored `.claude/commands/precommit.sh` in that repo and graded its own
 work with it. Generic mode is the fallback; the override is honoured only when
 git tracks it, so a script invented mid-session is ignored with a warning.
 
-`tests/precommit.test.sh` (182 assertions) pins generic mode, the tracked-only
+`tests/precommit.test.sh` (187 assertions) pins generic mode, that an unstaged rename is not a syntax error, the tracked-only
 override rule, workspace-aware node mode, the refusal breaker (and its textual
 parity across the three guards), and the receipt fingerprint — which all three
 `stop-guard.sh` files recompute inline, so a drift there fails **closed**: every

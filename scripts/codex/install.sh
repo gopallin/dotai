@@ -145,6 +145,13 @@ if [ -d "$DOTAI_DIR/skills" ]; then
   done
 fi
 
+# A renamed skill leaves its old directory behind (this copies, it does not sync).
+# Here that matters most: Codex has no built-in of that name, so the stale one would
+# keep answering and quietly run an out-of-date workflow.
+# shellcheck source=../lib/retired-skills.sh
+source "$DOTAI_DIR/scripts/lib/retired-skills.sh"
+retire_dotai_skills "$CODEX_SKILLS"
+
 # ── 4. Install hook scripts ───────────────────────────────────────────────────
 
 mkdir -p "$CODEX_DIR/hooks/shared"

@@ -1,9 +1,9 @@
 ---
-name: ship
-description: Run full test suite, commit changes (L1/L2/L3 review by the review-gate hook on Claude Code, a self-review on Codex/agy), push feature branch, then open a Merge Request or Pull Request by default (`--no-mr` to skip; `--release[=name]` to also push a release branch; `--target <branch>` to pick the base) — detecting the forge from `origin` and calling its REST API with a scoped token (no forge CLI required). Trigger when user says "ship it", "test and push", "open MR", "open PR", or uses /ship.
+name: deliver
+description: Run full test suite, commit changes (L1/L2/L3 review by the review-gate hook on Claude Code, a self-review on Codex/agy), push feature branch, then open a Merge Request or Pull Request by default (`--no-mr` to skip; `--release[=name]` to also push a release branch; `--target <branch>` to pick the base) — detecting the forge from `origin` and calling its REST API with a scoped token (no forge CLI required). Trigger when user says "deliver it", "ship it", "test and push", "open MR", "open PR", or uses /deliver.
 ---
 
-# Ship Workflow (Test, Review, Commit, Push, and open MR/PR)
+# Deliver Workflow (Test, Review, Commit, Push, and open MR/PR)
 
 ## Purpose
 
@@ -26,7 +26,7 @@ flipped per invocation — see *Arguments* below.
 
 ## Arguments
 
-Everything after `/ship` is parsed as options. Flags and plain language both
+Everything after `/deliver` is parsed as options. Flags and plain language both
 count; the trigger phrases ("ship it", "open MR", …) take the same qualifiers.
 
 | Option | Effect | Default |
@@ -40,7 +40,7 @@ Resolve the options **once, before Step 1**, and echo the decision so the user
 can see what will happen before anything is pushed:
 
 ```
-ship: mr=yes target=main release=no
+deliver: mr=yes target=main release=no
 ```
 
 **Do not ask.** The defaults are the answer when nothing was said; a question
@@ -53,7 +53,7 @@ this skill are the ones where guessing could post to the wrong place
 ## When to Use
 
 Trigger this skill when:
-- The user says "ship", "ship it", "test and push", "open MR", "open PR", or "/ship"
+- The user says "deliver", "deliver it", "ship it", "test and push", "open MR", "open PR", or "/deliver"
 - A feature implementation and local refinement loop is complete and ready for code review
 - The user asks to deliver changes end-to-end to GitHub or GitLab
 
@@ -69,12 +69,12 @@ Verify the current working branch is NOT `main` or `master`:
 git rev-parse --abbrev-ref HEAD
 ```
 
-- ❌ **If on `main` or `master`**: Stop immediately. Inform the user that `/ship` cannot be executed on primary branches.
+- ❌ **If on `main` or `master`**: Stop immediately. Inform the user that `/deliver` cannot be executed on primary branches.
 - ✅ **If on a feature branch**: Proceed to Step 2.
 
-**One `/ship` ships one repository — the cwd one.** Every step below runs
+**One `/deliver` ships one repository — the cwd one.** Every step below runs
 `git` in cwd. If this session also wrote into a sibling repository (a feature
-that spans frontend and backend), that repo gets its own `/ship`, run from
+that spans frontend and backend), that repo gets its own `/deliver`, run from
 inside it, and `stop-guard` will refuse the stop until it also holds a
 `/precommit` PASS. Do not try to describe both repos' changes in one MR.
 
@@ -124,7 +124,7 @@ git status --short
 ```
 
 1. Format commit message (<=50 char title, blank line, detailed body explaining **WHY**).
-2. Execute commit with explicit authorization or via /ship confirmation.
+2. Execute commit with explicit authorization or via /deliver confirmation.
 
 ---
 
@@ -215,7 +215,7 @@ esac
 PROJECT_PATH=${rest%.git}
 
 # Default target branch, falling back to main when origin/HEAD is not set.
-# A --target given on the /ship line was already put in TARGET_BRANCH by the
+# A --target given on the /deliver line was already put in TARGET_BRANCH by the
 # Arguments step and must not be overwritten here.
 if [ -z "$TARGET_BRANCH" ]; then
   TARGET_BRANCH=$(git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null \
@@ -231,7 +231,7 @@ forge applies `.gitlab/merge_request_templates/Default.md` (GitLab) or
 `.github/pull_request_template.md` (GitHub) **only in its web UI**. An MR/PR
 opened through the API gets exactly the body you send. nxl-shipping-server
 MR !891 (2026-10-05) failed its CI pre-check on the first pipeline for this
-reason: the check requires filled `## 說明` / `## 原因` sections and `/ship` had
+reason: the check requires filled `## 說明` / `## 原因` sections and `/deliver` had
 sent a `## Summary` body.
 
 ```bash
@@ -245,7 +245,7 @@ done
 # A GitLab repo with templates but no Default.md: take the only/first one.
 [ -z "$TEMPLATE" ] && [ -d .gitlab/merge_request_templates ] && \
   TEMPLATE=$(ls .gitlab/merge_request_templates/*.md 2>/dev/null | head -1)
-BODY_FILE=$(mktemp -t ship-body)
+BODY_FILE=$(mktemp -t deliver-body)
 echo "template=${TEMPLATE:-none}  body=$BODY_FILE"
 ```
 
@@ -258,7 +258,7 @@ Then write `$BODY_FILE`:
   (`- [x]`); a section with nothing to say gets an explicit `None` line, never
   an empty body. Write it in the template's language.
 - **No template** → fall back to `## Summary` followed by the commit body.
-- Either way, end with `---` and `*Shipped via /ship*`. Do not claim a review the
+- Either way, end with `---` and `*Delivered via /deliver*`. Do not claim a review the
   body cannot evidence. On Claude Code the commit passing `review-gate` is that
   evidence; on Codex/agy add "(L1/L2/L3 self-review)".
 
@@ -400,7 +400,7 @@ curl -s --request POST \
 > **No `draft:` title prefix.** GitLab parses it and returns `draft: true`, which
 > blocks the merge button until someone manually clicks "Mark as ready" — a hidden
 > extra step on every single MR. It was also an asymmetry: 5a never prefixed the
-> GitHub title, so the same `/ship` produced a ready PR and a blocked MR depending
+> GitHub title, so the same `/deliver` produced a ready PR and a blocked MR depending
 > only on the forge. If a particular MR genuinely is work-in-progress, say so and
 > add the prefix for that one.
 

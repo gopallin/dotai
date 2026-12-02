@@ -79,6 +79,11 @@ if [ -d "$DOTAI_DIR/skills" ]; then
   done
 fi
 
+# A renamed skill leaves its old directory behind (this copies, it does not sync).
+# shellcheck source=../lib/retired-skills.sh
+source "$DOTAI_DIR/scripts/lib/retired-skills.sh"
+retire_dotai_skills "$CLAUDE_DIR/skills"
+
 # ── 3. hook scripts ───────────────────────────────────────────────────────────
 
 mkdir -p "$CLAUDE_DIR/hooks"
@@ -262,7 +267,7 @@ UPDATED=$(echo "$EXISTING" | jq --arg home "$HOME" \
     },
     {
       # review-gate: an independent reviewer at `git commit`, replacing the
-      # /ship self-review. (No apostrophes in here: this jq program is
+      # /deliver self-review. (No apostrophes in here: this jq program is
       # single-quoted shell, and one stray quote ends it.) An AGENT hook, not a script — the harness spawns it and it
       # reads the diff with its own tools, so the author neither decides whether
       # it runs nor what it sees. `if` keeps it off every other Bash call; at

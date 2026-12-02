@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# /ship routes step 5 by forge, so the remote-URL parser must be right for every
+# /deliver routes step 5 by forge, so the remote-URL parser must be right for every
 # URL form git accepts. Two failure modes this pins down:
 #   - a naive `sed` capturing only the last two path segments truncates GitLab
 #     nested subgroups (group/sub/proj → sub/proj), pointing the API at a project
@@ -8,13 +8,13 @@
 #   - a `[0-9]*/` glob to drop an ssh :port also eats an org whose name starts
 #     with a digit, because in shell that pattern means "one digit then anything".
 #
-# The snippet under test is extracted from skills/ship/SKILL.md itself rather than
+# The snippet under test is extracted from skills/deliver/SKILL.md itself rather than
 # copied, so the doc and the test cannot drift apart.
 
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SKILL="$ROOT/skills/ship/SKILL.md"
+SKILL="$ROOT/skills/deliver/SKILL.md"
 
 PASS=0
 FAIL=0
@@ -145,8 +145,8 @@ fi
 # The MR title must not carry a "draft:" prefix. GitLab parses it and returns
 # draft:true, so the MR opens with its merge button blocked until a human clicks
 # "Mark as ready" — while 5a never prefixed the GitHub title, making the same
-# /ship produce a ready PR and a blocked MR depending only on the forge.
-# [probed: an MR opened by /ship with the prefix came back {"draft": true}.]
+# /deliver produce a ready PR and a blocked MR depending only on the forge.
+# [probed: an MR opened by /deliver with the prefix came back {"draft": true}.]
 if printf '%s' "$GL_SECTION" | grep -q -- '--arg title "draft:'; then
   FAIL=$((FAIL+1)); echo "❌ GitLab MR title carries a draft: prefix — the MR opens blocked" >&2
 else
@@ -176,9 +176,9 @@ if grep -qE -- "--arg body \"## Summary|printf '## Summary" "$SKILL"; then
 else
   PASS=$((PASS+1))
 fi
-# One /ship ships one repo; a cross-repo feature needs a second /ship there.
-grep -Fq 'One `/ship` ships one repository' "$SKILL" && PASS=$((PASS+1)) || {
-  FAIL=$((FAIL+1)); echo "❌ skill does not say that a sibling repo needs its own /ship" >&2
+# One /deliver ships one repo; a cross-repo feature needs a second /deliver there.
+grep -Fq 'One `/deliver` ships one repository' "$SKILL" && PASS=$((PASS+1)) || {
+  FAIL=$((FAIL+1)); echo "❌ skill does not say that a sibling repo needs its own /deliver" >&2
 }
 
 echo "PASS=$PASS FAIL=$FAIL"

@@ -236,7 +236,7 @@ if [[ -n "$FOREIGN_ROOT" ]]; then
     if ! grep -Fq -- "${FOREIGN_ROOT}/CLAUDE.md" "$TRANSCRIPT" 2>/dev/null; then
       FOREIGN_BRANCH=$(git -C "$FOREIGN_ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null)
       _brief="First edit into another repository this session: ${FOREIGN_ROOT} (branch: ${FOREIGN_BRANCH:-unknown}). This session's cwd repo is ${REPO_ROOT_P}; that repo's rules, memory and /precommit receipt do NOT cover files over there.
-Before retrying this edit: read the rules below (they are that repo's own); declare its files as  scope_files: ${SCOPE_NAME}  (as reached from this cwd, or absolute — patterns relative to ITS root do not count); run /precommit and /ship INSIDE it (cd ${FOREIGN_ROOT} && bash ~/.gemini/config/skills/precommit/precommit.sh), since stop-guard checks that repo's own receipt. This brief is shown once per repository per session; the retry is not held by it."
+Before retrying this edit: read the rules below (they are that repo's own); declare its files as  scope_files: ${SCOPE_NAME}  (as reached from this cwd, or absolute — patterns relative to ITS root do not count); run /precommit and /deliver INSIDE it (cd ${FOREIGN_ROOT} && bash ~/.gemini/config/skills/precommit/precommit.sh), since stop-guard checks that repo's own receipt. This brief is shown once per repository per session; the retry is not held by it."
       _found=0
       for rules in "CLAUDE.md" ".claude/reviewer-rules.md"; do
         f="${FOREIGN_ROOT}/${rules}"

@@ -1,7 +1,7 @@
 # Reviewer Rules — dotai
 
 Discovered by the `reviewer-rules` skill (discovery slot 1), so `/ground` and
-`/ship` load these automatically in this repo.
+`/deliver` load these automatically in this repo.
 
 Every rule below is here because it was **actually violated in this repo**, and the
 parenthetical says what it would have caught. Nothing speculative — a checklist of
@@ -64,7 +64,7 @@ dead on two of three CLIs.)
 **One concern, one source.** Before adding logic to a skill or hook, grep for it —
 if it already exists, reference it. (The L1/L2/L3 checklist was inlined in both
 `ground` and `ship` and had already drifted. Forge/remote detection currently
-exists in **three** places — `skills/git-push`, `skills/ship`, `hooks/shared/glab-guard.sh`
+exists in **three** places — `skills/git-push`, `skills/deliver`, `hooks/shared/glab-guard.sh`
 — and is a known outstanding cleanup, not a pattern to copy.)
 
 ---
@@ -152,7 +152,7 @@ for t in tests/*.test.sh; do printf '%-34s ' "$(basename "$t")"; bash "$t" 2>&1 
 ```
 
 `skills-install.test.sh` and `agy-install.test.sh` cover the L1 parity items;
-`glab-guard.test.sh`, `ship-forge-detect.test.sh` and `agy-hook-contract.test.sh`
+`glab-guard.test.sh`, `deliver-forge-detect.test.sh` and `agy-hook-contract.test.sh`
 cover the L2 items above. A new rule here should arrive with the test that enforces
 it — otherwise it is back to relying on the agent remembering, which is the thing
 this repo exists to avoid.

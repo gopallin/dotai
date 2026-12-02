@@ -44,7 +44,7 @@ check block 'echo hi; security dump-keychain'
 check block 'true | security dump-keychain'
 check block '  security   dump-keychain'
 
-# Targeted lookups stay allowed — /ship's GitHub fallback reads exactly this, and
+# Targeted lookups stay allowed — /deliver's GitHub fallback reads exactly this, and
 # blocking it would break shipping to fix nothing (the value is a single known
 # item, not an unbounded dump).
 check allow 'security find-generic-password -a github -s ai-agent-github-token -w'

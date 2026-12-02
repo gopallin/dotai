@@ -376,7 +376,7 @@ if [[ -n "$FOREIGN_ROOT" ]]; then
         echo "   • Read the rules below — they are the repo's own, not the cwd repo's."
         echo "   • Its files are declared as   scope_files: ${SCOPE_NAME}   (as reached"
         echo "     from this cwd, or absolute). Patterns relative to ITS root do not count."
-        echo "   • /precommit and /ship run INSIDE it:"
+        echo "   • /precommit and /deliver run INSIDE it:"
         echo "       cd ${FOREIGN_ROOT} && bash ~/.claude/commands/precommit.sh"
         echo "     stop-guard checks that repo's own receipt, separately from this one's."
         echo "   This brief is shown once per repository per session; the retry is not"

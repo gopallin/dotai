@@ -119,8 +119,8 @@ Invoke the **`reviewer-rules`** skill and run its protocol against the change yo
 are *about to make*, confirming the plan complies before emitting PASS.
 
 That skill is the single source of truth, shared with the `review-gate` hook (and
-`/ship` Step 2.5 on Codex/agy). Do **not**
-inline a checklist here — this step and `/ship`'s previously carried separate copies
+`/deliver` Step 2.5 on Codex/agy). Do **not**
+inline a checklist here — this step and `/deliver`'s previously carried separate copies
 and they had already drifted apart.
 
 Project-specific rules (table names, lock keys, base classes) are discovered from
@@ -167,7 +167,7 @@ absolute path; a pattern relative to that repo's own root (`app/*.php`) does
 silently reach a sibling. The first edit into another repo this session is
 refused once with that repo's `CLAUDE.md` and `.claude/reviewer-rules.md`
 attached — read them; nothing else in this session loads them. That repo also
-needs its own `/precommit` (run from inside it) and its own `/ship`.
+needs its own `/precommit` (run from inside it) and its own `/deliver`.
 
 **Widening it later is allowed, and must be loud.** If the work genuinely needs a
 file you did not declare, say why in one line and emit a new `scope_files:` line
