@@ -142,7 +142,7 @@ want "$MAP" 'never ask the user for something you could look up' \
   "map.md does not make fact-finding the agent's job"
 
 # ── Deliberately no issue tracker ────────────────────────────────────────────
-# Forge detection already lives in three places in this repo (git-push, ship,
+# Forge detection already lives in three places in this repo (git-push, deliver,
 # glab-guard) and is a known outstanding cleanup. A fourth consumer is not a fix.
 
 for forge in 'glab' 'api\.github\.com' 'gh issue' 'PRIVATE-TOKEN'; do

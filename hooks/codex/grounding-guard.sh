@@ -241,7 +241,7 @@ while IFS= read -r root; do
     echo "   • Read the rules below — they are the repo's own, not the cwd repo's."
     echo "   • Its files are declared as   scope_files: $(relpath "$REPO_ROOT_P" "$root")/<path>"
     echo "     (as reached from this cwd, or absolute). Patterns relative to ITS root do not count."
-    echo "   • /precommit and /ship run INSIDE it:"
+    echo "   • /precommit and /deliver run INSIDE it:"
     echo "       cd ${root} && bash ~/.codex/prompts/precommit.sh"
     echo "     stop-guard checks that repo's own receipt, separately from this one's."
     echo "   This brief is shown once per repository per session; the retry is not"

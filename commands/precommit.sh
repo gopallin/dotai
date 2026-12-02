@@ -237,10 +237,18 @@ abort_step() {
 
 shell_syntax() {
   local f rc=0 list
-  list=$(git ls-files '*.sh' 2>/dev/null) || list=""
+  # --others: a script that is new and not yet `git add`ed is exactly the one
+  # most likely to be broken, and the index alone would never show it.
+  list=$(git ls-files --cached --others --exclude-standard '*.sh' 2>/dev/null) || list=""
   [[ -n "$list" ]] || list=$(find . -name '*.sh' -not -path './.git/*' 2>/dev/null)
   while IFS= read -r f; do
     [[ -n "$f" ]] || continue
+    # Still in the index but gone from the tree: an unstaged rename or removal.
+    # A missing file has no syntax, and `bash -n` on it reads as a syntax error.
+    # 2026-12-02: renaming one test made this step FAIL with nothing to fix
+    # short of staging, which the agent may not do unasked. The file it was
+    # renamed TO is covered by --others above, so nothing escapes the check.
+    [[ -e "$f" ]] || continue
     bash -n "$f" || { echo "syntax error: $f"; rc=1; }
   done <<< "$list"
   return $rc

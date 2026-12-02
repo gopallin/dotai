@@ -20,7 +20,7 @@ hopes and keeps the verification.
 | Layer | Passive cost per session | Verdict |
 |---|---|---|
 | Hooks (`stop-guard`, `grounding-guard`, `branch-guard`, …) | 0 tokens — fire on events | **Keep.** This is the thing to invest in. |
-| Skills / commands (`/plan`, `/ship`, `/handoff`, `/precommit`) | 0 tokens — opt-in | **Keep.** Not the problem. |
+| Skills / commands (`/plan`, `/deliver`, `/handoff`, `/precommit`) | 0 tokens — opt-in | **Keep.** Not the problem. |
 | `GLOBAL_RULES.md` + `rules/*.md` | **~3,700 tokens, every session, every project** | **Cut.** |
 
 `GLOBAL_RULES.md` was 11,941 bytes and `rules/{laravel,vue,node}.md` were all

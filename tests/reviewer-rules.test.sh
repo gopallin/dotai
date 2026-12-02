@@ -10,7 +10,7 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 GROUND="$ROOT/skills/ground/SKILL.md"
-SHIP="$ROOT/skills/ship/SKILL.md"
+SHIP="$ROOT/skills/deliver/SKILL.md"
 PROTOCOL="$ROOT/skills/reviewer-rules/SKILL.md"
 EXAMPLE="$ROOT/docs/reviewer-rules.example.md"
 

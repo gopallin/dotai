@@ -18,7 +18,7 @@ These rules previously sat inline in both `skills/ground/SKILL.md` and
    (The installers claimed rules were "path-filtered"; they were not. Nothing
    filtered them, and every rules file loaded in every project.)
 
-`/ground` and `/ship` now invoke the stack-agnostic **`reviewer-rules` skill**,
+`/ground` and `/deliver` now invoke the stack-agnostic **`reviewer-rules` skill**,
 which discovers project rules from the project itself. It is a skill rather than a
 `rules/*.md` file because Codex has no `rules/` mechanism, so one shared file works
 across all three CLIs without a per-CLI path.

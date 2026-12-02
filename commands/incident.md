@@ -122,7 +122,7 @@ is where `/precommit`'s test step earns its keep.
 
 Hand off to the normal flow: `/ground` (declare the blast radius — the fix
 belongs in one layer, and incident fixes are exactly where "while we are here"
-creeps in) → implement → `/precommit` → `/ship`.
+creeps in) → implement → `/precommit` → `/deliver`.
 
 ## Output shape
 

@@ -35,7 +35,15 @@ run_installer() {
     return 10
   fi
   echo "Installing dotai for ${name}..."
-  bash "$SCRIPTS_DIR/${name}/install.sh"
+  bash "$SCRIPTS_DIR/${name}/install.sh" || return $?
+  # Files on disk are not evidence a skill is loaded: Claude Code reserves some
+  # names for built-ins and silently skips a user skill that uses one (see skill-probe.sh).
+  # Reporting only — `|| true` so a probe problem can never fail an install
+  # that succeeded. Lives here, not in the sub-installer, because the test
+  # suites run that directly and must not make a real CLI call each time.
+  if [ "$name" = "claude" ] && [ "${DOTAI_SKILL_PROBE:-on}" != "off" ]; then
+    bash "$SCRIPTS_DIR/claude/skill-probe.sh" || true
+  fi
 }
 
 # Determine which installer to run

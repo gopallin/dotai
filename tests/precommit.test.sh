@@ -909,5 +909,34 @@ for g in codex agy; do
     && ok || bad "$g/stop-guard.sh owning_root() drifted from claude's"
 done
 
+# ── Shell mode: an unstaged rename is not a syntax error ──────────────────────
+#
+# 2026-12-02: tests/ship-forge-detect.test.sh was renamed in the working tree.
+# shell_syntax listed files from the index alone, ran `bash -n` on the path that
+# no longer existed, and failed the gate — while the file it was renamed to,
+# being untracked, was never checked at all. Both halves are pinned: the missing
+# path is skipped, and a broken untracked script still fails.
+R=$(new_repo shell-rename)
+mkdir -p "$R/tests"
+printf '#!/usr/bin/env bash\necho ok\n' > "$R/tests/old.test.sh"
+git -C "$R" add tests/old.test.sh
+git -C "$R" commit -qm 'add test'
+mv "$R/tests/old.test.sh" "$R/tests/new.test.sh"      # renamed, not staged
+run_precommit "$R"
+printf '%s' "$OUT" | grep -q 'PRECOMMIT_MODE=shell' && ok || bad "rename fixture did not run in shell mode: $OUT"
+printf '%s' "$OUT" | grep -q 'PRECOMMIT_STATUS=PASS' && ok \
+  || bad "an unstaged rename of a script failed the gate: $OUT"
+printf '%s' "$OUT" | grep -q 'syntax error: tests/old.test.sh' \
+  && bad "shell_syntax ran bash -n on a path that no longer exists" || ok
+
+# The skip must not become a hole: the renamed-to file is untracked, and a
+# syntax error in it has to fail.
+printf '#!/usr/bin/env bash\nif then fi (\n' > "$R/broken.sh"
+run_precommit "$R"
+printf '%s' "$OUT" | grep -q 'PRECOMMIT_STATUS=FAIL' && ok \
+  || bad "a syntax error in an UNTRACKED script passed the gate: $OUT"
+printf '%s' "$OUT" | grep -q 'syntax error: broken.sh' && ok \
+  || bad "shell_syntax did not name the broken untracked script: $OUT"
+
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

@@ -30,7 +30,7 @@
   `feature/<description>`, push, open a PR. Never force-push to master/main.
 - **Never run `git add` / `commit` / `push` / `rebase` / `reset` without explicit
   authorization** — the user saying "commit this" / "push this", or running
-  `/precommit` or `/ship`. Writing files is not authorization to commit them.
+  `/precommit` or `/deliver`. Writing files is not authorization to commit them.
 - Never bypass a failing gate with `--no-verify`.
 - **Exception:** a project's own CLAUDE.md may document a different workflow.
 - Commit messages tell the **why**: ≤50-char summary, blank line, body wrapped at
