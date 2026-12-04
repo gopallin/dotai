@@ -206,7 +206,7 @@ Ran but FAIL? Still cannot stop.
 │   ├── plan.md                 ← /plan single-session planning (+ ticket decomposition, --from-map collapse, CONTEXT.md glossary)
 │   ├── map.md                  ← /map multi-session decision map: destination, fog of war, decision tickets → hands off to /plan --from-map
 │   ├── next-ticket.md          ← /next-ticket pick up next unblocked ticket (one slice per session)
-│   ├── handoff.md              ← /handoff compact resume file before /clear (local-only, git-ignored)
+│   ├── handoff.md              ← /handoff before /clear: updates the branch plan's `## Handoff` section if a plan exists, else writes a git-ignored handoff file; reports the path
 │   ├── prompt.md               ← /prompt guided wizard: collects type/goal/files/scope/done-when, builds AI-ready task prompt via prompt-template.sh
 │   ├── incident.md             ← /incident evidence-first root cause: UTC-normalise every source, ≥3 hypotheses each with a kill test, verify the fix is deployed, reproduce with a failing test before repairing
 │   └── prompt-template.sh      ← shell template emitter for /prompt (feature|bugfix|refactor skeletons; kept out of .md to avoid loading all templates into context)
