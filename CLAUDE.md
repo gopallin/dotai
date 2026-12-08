@@ -217,7 +217,7 @@ Ran but FAIL? Still cannot stop.
 │   ├── parallel-design-agents/SKILL.md ← multi-agent workflow to explore different design options
 │   ├── preflight/SKILL.md      ← environment verification checklist before starting work
 │   ├── reviewer-rules/SKILL.md ← single source for the L1/L2/L3 review protocol (used by /ground + /deliver)
-│   └── deliver/SKILL.md        ← /deliver (was /ship until 2026-12-02 — Claude Code reserves that name) test → L1/L2/L3 review → commit → push → open MR/PR (forge-routed; MR on by default, `--no-mr` / `--release[=name]` / `--target` flip it per run) → watch that push's pipeline and fix it until it settles (`--no-watch` to skip)
+│   └── deliver/SKILL.md        ← /deliver (was /ship until 2026-12-02 — Claude Code reserves that name) test → L1/L2/L3 review → commit → push → open MR/PR (forge-routed; MR on by default, `--no-mr` / `--release[=name]` / `--target` flip it per run) → watch that push's pipeline and fix it until it settles (`--no-watch` to skip); a UI change gets a dev-server screenshot in the GitLab MR body (Step 4.7, `--no-screenshot` to skip)
 │   └── deliver/pipeline-watch.sh ← /deliver Step 6: polls the pipelines of ONE sha until they settle, prints failed jobs + log tails and `PIPELINE_STATUS=`; `retry` re-runs a job once per sha
 ├── hooks/
 │   ├── hooks.json              ← hook event declarations
@@ -378,6 +378,22 @@ GitHub response shapes come from their API docs. GitHub covers Actions only,
 and its token needs `Actions: Read-only` (`Read and write` to retry). To
 confirm, `/deliver` a branch in a GitLab repo with CI and check that the
 printed pipeline id and status match the MR page.
+
+**`/deliver` attaches a frontend screenshot — 2026-12-08, `[unverified]`.**
+Step 4.7 runs when the diff holds a UI file (`vue|tsx|jsx|css|scss|html`) and
+`package.json` has a `dev` script. The agent screenshots the local dev server
+(claude-in-chrome on Claude Code, headless Chrome elsewhere) and Step 5 embeds
+it through GitLab's uploads API. GitHub has no REST API for PR images, so
+there the local path is reported instead.
+
+The owner's rules: it never blocks the MR/PR, a missing picture is not noted
+in the body (the final report says why), only a dev server the step started
+itself is killed, and staging or production is never captured.
+
+`tests/deliver-forge-detect.test.sh` pins the wording and runs the UI-file
+filter. No screenshot has been taken or uploaded by an installed `/deliver`
+yet. To confirm, `/deliver` a `.vue` change in a GitLab repo and check that
+the MR description shows the image.
 
 **Where reviewer rules live.** The L1/L2/L3 checklist was inlined in both
 `ground` and `ship` and had already drifted between them, while naming one
@@ -573,7 +589,7 @@ permission mode is also unverified. Codex and agy are unchanged: they scan the
 raw transcript, which already includes tool inputs.
 
 Suites: `tests/grounding-guard.test.sh` (70), `tests/precommit.test.sh` (187), `tests/branch-guard.test.sh` (70),
-`tests/deliver-forge-detect.test.sh` (31). To confirm the new paths live:
+`tests/deliver-forge-detect.test.sh` (51). To confirm the new paths live:
 
 ```bash
 # 1. from repo A on a feature branch, /ground declaring  scope_files: ../B/app/x.php,

@@ -38,13 +38,14 @@ count; the trigger phrases ("ship it", "open MR", …) take the same qualifiers.
 | `--release` / "要 release" / "also push a release branch" | Run Step 4.5 with the derived name (`feature/x` → `release/x`). | release branch **skipped** |
 | `--release=<name>` / "release branch 叫 `<name>`" | Run Step 4.5 with that exact name. | — |
 | `--target <branch>` / "target `<branch>`" / "開到 `<branch>`" | MR/PR base branch. | `origin/HEAD`, else `main` |
+| `--no-screenshot` / "不用截圖" / "no screenshot" | Skip Step 4.7. | screenshot **taken when the change touches the UI** |
 | `--no-watch` / "不用看 pipeline" / "don't wait for CI" | Skip Step 6: stop once the MR/PR is open. | pipeline **is watched** |
 
 Resolve the options **once, before Step 1**, and echo the decision so the user
 can see what will happen before anything is pushed:
 
 ```
-deliver: mr=yes target=main release=no watch=yes
+deliver: mr=yes target=main release=no screenshot=auto watch=yes
 ```
 
 **Do not ask.** The defaults are the answer when nothing was said; a question
@@ -161,6 +162,58 @@ git push origin "$RELEASE_BRANCH" 2>&1
 git checkout "$CURRENT_BRANCH"
 ```
 
+### Step 4.7: Frontend Screenshot (default: when the change touches the UI)
+
+A reviewer of a frontend change wants to see the screen, and nobody remembers
+to attach one. Skip this step on `--no-screenshot` or `--no-mr`. Otherwise:
+
+```bash
+SCREENSHOT_FILE=""
+DEFAULT=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##')
+BASE_REF="origin/${TARGET_BRANCH:-${DEFAULT:-main}}"
+UI_FILES=$(git diff --name-only "$(git merge-base HEAD "$BASE_REF" 2>/dev/null || echo HEAD~1)" HEAD \
+  | grep -E '\.(vue|tsx|jsx|css|scss|html)$')
+DEV_SCRIPT=$(jq -r '.scripts.dev // empty' package.json 2>/dev/null)
+if [ -n "$UI_FILES" ] && [ -n "$DEV_SCRIPT" ]; then echo "screenshot=yes"
+else echo "screenshot=skip (no UI file in the diff, or no dev script)"; fi
+```
+
+On `screenshot=skip` go straight to Step 5. On `screenshot=yes`:
+
+1. **Dev server — local only.** Work out its URL from the `dev` script and the
+   Vite/framework config (Vite defaults to `http://localhost:5173`). If it
+   already answers (`curl -s -o /dev/null "$DEV_URL"`), reuse it. If not, start
+   the `dev` script in the background with the lockfile's runner, keep its PID,
+   and wait at most 60 seconds for the URL to answer. Afterwards kill **only
+   the PID you started** — a server that was already running is the user's.
+   Never screenshot staging or production: they do not run this branch, and
+   their data is real.
+2. **Page.** Infer it from the diff: changed component → the route that
+   renders it → URL. Pick the one page that shows the change best.
+3. **Capture to a file.**
+   - Claude Code: claude-in-chrome — open the page in a new tab and take the
+     screenshot with `save_to_disk: true`; the saved path is `$SCREENSHOT_FILE`.
+     It uses the user's Chrome, so a page behind a login the user already has
+     on localhost works.
+   - Codex / agy, or claude-in-chrome not connected — headless Chrome. It has a
+     fresh profile, so only a page reachable by URL without a login works:
+
+     ```bash
+     SCREENSHOT_FILE="$(mktemp -d -t deliver-shot)/screenshot.png"
+     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless \
+       --window-size=1440,900 --screenshot="$SCREENSHOT_FILE" "$DEV_URL$ROUTE_PATH" 2>&1
+     ```
+4. **Look at the image before using it.** It must show the changed screen. A
+   login page, an error overlay, a blank page or the wrong route is not a
+   screenshot of the change: set `SCREENSHOT_FILE=""`.
+
+**This step never blocks the delivery.** Whatever goes wrong — no browser, the
+server does not come up, the page needs a login, the picture is wrong — set
+`SCREENSHOT_FILE=""` and continue to Step 5. Do not ask, do not retry more
+than once, and do not write "no screenshot" into the MR/PR body. Say why there
+is none in the final report instead, so a missing picture is never mistaken
+for a step that ran.
+
 ---
 
 ### Step 5: Open the Merge Request / Pull Request (default: yes)
@@ -262,6 +315,23 @@ Then write `$BODY_FILE`:
   (`- [x]`); a section with nothing to say gets an explicit `None` line, never
   an empty body. Write it in the template's language.
 - **No template** → fall back to `## Summary` followed by the commit body.
+- **`$SCREENSHOT_FILE` is set (Step 4.7)** → GitLab only: upload it and put the
+  returned markdown in the body — under the template's own screenshot heading
+  when it has one, otherwise under a `## Screenshots` heading just before the
+  closing `---`. GitHub has no REST API for PR images: leave the body alone and
+  give the local path in the final report so the user can drag it in. A failed
+  upload (`screenshot_md=none`) is handled the same way.
+
+  ```bash
+  SHOT_MD=""
+  case "$FORGE_HOST" in *gitlab*)
+    SHOT_MD=$(curl -s --request POST --header "PRIVATE-TOKEN: $GITLAB_TOKEN" \
+      --form "file=@$SCREENSHOT_FILE" \
+      "https://$FORGE_HOST/api/v4/projects/$(printf '%s' "$PROJECT_PATH" | sed 's#/#%2F#g')/uploads" \
+      | jq -r '.markdown // empty') ;;
+  esac
+  echo "screenshot_md=${SHOT_MD:-none}"
+  ```
 - Either way, end with `---` and `*Delivered via /deliver*`. Do not claim a review the
   body cannot evidence. On Claude Code the commit passing `review-gate` is that
   evidence; on Codex/agy add "(L1/L2/L3 self-review)".
