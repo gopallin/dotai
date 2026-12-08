@@ -174,6 +174,40 @@ want "$PLAN" '^\*\*Code only\.\*\*' \
 want "$PLAN" 'Skip it entirely when' \
   "plan.md writes a CONTEXT.md glossary for a plan that is not about this repo"
 
+# ── "approved" on a code plan means save AND start ───────────────────────────
+# The owner's rule (2026-12-08): a second "want me to save?" after "approved" is a
+# wasted round-trip when the plan is about code. Non-code plans keep the question —
+# there is no implementation to start, and the file's home is not obvious.
+want "$PLAN" 'Do not ask whether to save, and do not ask whether to start' \
+  "plan.md asks again after 'approved' on a code plan instead of saving and starting"
+want "$PLAN" '^## Step 9: Start Implementing' \
+  "plan.md has no implementation step — a code plan stops at the saved file"
+deny "$PLAN" 'Proceed to Step 6 (ask about saving)' \
+  "plan.md still routes every approval through the save question"
+deny "$PLAN" 'before asking to save' \
+  "plan.md's description still promises a save question after every approval"
+# The other branch must survive: a personal plan auto-saved into a work repo is the
+# cost of getting the split wrong, so doubt resolves to asking.
+want "$PLAN" '^### Any other plan — ask' \
+  "plan.md auto-saves a non-code plan — only code plans skip the save question"
+want "$PLAN" 'Do NOT auto-save' \
+  "plan.md no longer honours a declined save on a non-code plan"
+want "$PLAN" 'When it is unclear, treat it as not code and ask' \
+  "plan.md resolves an ambiguous subject to auto-save instead of to a question"
+# Tickets are opt-in now that nothing asks; offering them would be the round-trip back.
+want "$PLAN" 'Tickets are not offered here' \
+  "plan.md offers ticket decomposition again after 'approved'"
+# Starting the work must not smuggle in git authorization or skip the front gate.
+want "$PLAN" 'does not cover .git commit. or .git push.' \
+  "plan.md lets plan approval stand in for commit/push authorization"
+want "$PLAN" 'Begin with ./ground.' \
+  "plan.md starts coding without /ground — grounding-guard will refuse the first edit"
+# Review Mode: an unrevised plan may already be built, so approving it starts nothing.
+want "$PLAN" 'nothing was revised.* End with summary\. Do not start implementing' \
+  "plan.md starts implementing an existing plan that was approved unchanged"
+want "$PLAN" 'after a revision.* write the revised plan back' \
+  "plan.md drops a Review Mode revision instead of saving it on approval"
+
 # ── One interview shape, checked once at the end ─────────────────────────────
 # /plan used to gate three fixed blocks in a fixed order, each with its own confirm
 # step. Real design questions cross those boundaries — "cache it" is simultaneously an

@@ -1,6 +1,6 @@
 ---
 name: plan
-description: Single-session design planning on any subject, code or not. One-question-at-a-time grilling loop, then a coverage check (constraints/success, options and tradeoffs, how it fails) → save as plan-{key}.md and optionally decompose into context-window-sized tracer-bullet tickets. Waits for "approved" before asking to save. Routes to /map when too much is still undecided, and collapses a cleared map into a spec with --from-map.
+description: Single-session design planning on any subject, code or not. One-question-at-a-time grilling loop, then a coverage check (constraints/success, options and tradeoffs, how it fails) → save as plan-{key}.md and optionally decompose into context-window-sized tracer-bullet tickets. Waits for "approved"; a code plan is then saved and implemented without a further question, any other plan asks before saving. Routes to /map when too much is still undecided, and collapses a cleared map into a spec with --from-map.
 ---
 
 # /plan — Design Planning Workflow
@@ -28,9 +28,13 @@ You are a structured planning partner. Execute this workflow:
 3. **Check for existing plan** (Review Mode):
    - Look for `plan-{plan-key}.md` in the current directory
    - If found: Display the existing plan summary and ask: **"Here's the current plan. Want to make changes, or is this approved?"**
-     - If user says `approved` or `no changes` → End with summary
+     - If user says `approved` or `no changes` **and nothing was revised** → End with
+       summary. Do not start implementing: the file cannot say how much of the plan
+       is already built, and if `tickets/{plan-key}/` exists the way in is `/next-ticket`.
      - If user describes changes → re-open just that topic in the Step 1 loop; leave the rest of the plan alone
      - Return to this question after each revision
+     - If user says `approved` **after a revision** → write the revised plan back to
+       the file, then treat it like a newly approved plan (Step 6)
    
    **Review Mode Purpose:**
    - Avoid re-planning: If a branch already has a plan, review it instead of starting from scratch.
@@ -153,8 +157,8 @@ check ran while it was being charted.
    `(→ {NN} {ticket title})`. **Do not introduce a decision that no ticket made** — if
    collapsing surfaces a gap, that is a ticket the map missed; name it and ask.
 
-Then continue at Step 5 (approval). Steps 6–8 are unchanged: save, decompose into
-implementation tickets, update the glossary.
+Then continue at Step 5 (approval). Steps 6–9 are unchanged: save, decompose into
+implementation tickets if asked, update the glossary, start implementing.
 
 ---
 
@@ -196,33 +200,50 @@ Display:
 > **Plan is ready.** Review the summary above and reply with `approved` when ready, or describe any changes needed.
 
 **Loop:** 
-- If user says `approved` → Proceed to Step 6 (ask about saving)
+- If user says `approved` → Proceed to Step 6
 - If user says anything else → Treat it as a request to revise a specific section and re-enter the relevant block's loop.
 
 ---
 
-## Step 6: Ask About Saving (User-Initiated Output)
+## Step 6: Save the Plan
 
-Once the plan is approved, ask:
+Which branch applies depends on one thing: **does carrying out the plan mean writing
+code** (changing files in a repo)? The file type does not decide it — a shell script,
+a config file or a command's own markdown all count. A plan whose deliverable is the
+document itself (a decision, research, a process) does not. **When it is unclear,
+treat it as not code and ask** — one extra question costs less than writing into a
+repo nobody asked you to touch.
+
+### Code plan — save and go, no question
+
+`approved` is the authorization for both the file and the work. **Do not ask whether
+to save, and do not ask whether to start.** In the same turn:
+
+1. Write `plan-{plan-key}.md` in the current directory (use `.claudedocs/` if that
+   directory exists — keep the plan and tickets together) and name the path in one line.
+2. Run Step 8 (glossary).
+3. Go to Step 9 and start implementing.
+
+Tickets are not offered here, however large the plan looks. Run Step 7 instead of
+Step 9 only when the user asked for tickets — in the approval itself
+(`approved, tickets`) or earlier in the session.
+
+### Any other plan — ask
 
 > **Want me to save this plan?**
 > - Save to `plan-{plan-key}.md` file
-> - Save + decompose into tickets (recommended for multi-session work)
 > - Skip for now
 
-**Important behavior:**
 - If user says "Skip" or declines: **Do NOT auto-save**. The plan stays in conversation memory and user can request saving later anytime.
-- If user chooses file save: Write `plan-{plan-key}.md` in the current directory (use `.claudedocs/` if that directory exists — keep the plan and tickets together)
-- If user chooses save + tickets: Save the plan file, then proceed to Step 7
+- If user chooses file save: write `plan-{plan-key}.md` at the location settled in Step 0.
 
-**Plan content persistence:**
-- If user declines saving initially, the complete plan remains in memory
+**Plan content persistence (both branches):**
 - User can later ask "save the plan" or "decompose into tickets" without re-running the entire planning workflow
 - Always write the latest plan version if content changed during discussion
 
 ---
 
-## Step 7: Ticket Decomposition (only if chosen)
+## Step 7: Ticket Decomposition (only when asked)
 
 **Code only.** If the subject is not software there is nothing to slice into vertical
 slices — do not offer this step, and do not invent an implementation phase to have
@@ -304,4 +325,17 @@ one into an unrelated project is worse than not having it.
 2. **If no `CONTEXT.md` exists** and this plan coined 3+ domain terms: offer to create one, and add an `@CONTEXT.md` import line to the project's `CLAUDE.md`. The import is the enforcement — the glossary then loads deterministically every session instead of relying on AI compliance.
 
 Glossary entries are definitions only — no implementation details, no status. Keep each to one line.
+
+---
+
+## Step 9: Start Implementing (code plans only)
+
+Runs straight after Step 6 saved a code plan, unless Step 7 produced tickets — those
+are worked one per fresh session through `/next-ticket`, not here.
+
+The saved plan is the spec. Begin with `/ground` (the grounding-guard refuses the
+first code edit without it), taking the task and `scope_files:` from the plan, then
+implement. On `master`/`main`, switch to a feature branch first — branch-guard refuses
+the edit otherwise. Approval of the plan covers writing the code; it does not cover
+`git commit` or `git push`.
 

@@ -203,7 +203,7 @@ Ran but FAIL? Still cannot stop.
 ├── commands/
 │   ├── precommit.md            ← /precommit slash command (documents output format + stop-guard contract)
 │   ├── precommit.sh            ← /precommit execution script (tracked project override → tech-stack detection → lint/build/test, or generic mode; outputs PRECOMMIT_STATUS= / PRECOMMIT_MODE=)
-│   ├── plan.md                 ← /plan single-session planning (+ ticket decomposition, --from-map collapse, CONTEXT.md glossary)
+│   ├── plan.md                 ← /plan single-session planning; on "approved" a code plan is saved and implemented with no further question (+ ticket decomposition on request, --from-map collapse, CONTEXT.md glossary)
 │   ├── map.md                  ← /map multi-session decision map: destination, fog of war, decision tickets → hands off to /plan --from-map
 │   ├── next-ticket.md          ← /next-ticket pick up next unblocked ticket (one slice per session)
 │   ├── handoff.md              ← /handoff before /clear: updates the branch plan's `## Handoff` section if a plan exists, else writes a git-ignored handoff file; reports the path
