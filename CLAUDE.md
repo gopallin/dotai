@@ -372,7 +372,20 @@ keep nine-minute foreground calls. That the harness calls back after a
 background command is `[doc]` (the Bash tool's own description), not yet seen
 from an installed `/deliver`.
 
-`tests/deliver-pipeline-watch.test.sh` (86 assertions) drives the script with
+A repo with no CI config is not waited on (2026-12-08): dotai PR #63 was
+watched for the full 90 seconds although the repo has no workflows. When the
+work tree holds no `.gitlab-ci.yml` / `.github/workflows/*.y(a)ml` and the
+forge's first answer shows no pipeline for the sha, the script answers `none`
+at once. The forge is always asked first, so a GitLab project whose CI file
+lives outside the repo is still watched once its pipeline exists.
+
+A merged MR/PR ends the watch (owner's rule, 2026-12-08). A session had kept
+a shell loop polling the two post-merge pipelines on the target branches
+after both MRs were merged. The script now asks the forge for the MR/PR state
+on every poll and answers `merged` (exit 0); an unreadable MR is not merged.
+Step 6 also says not to watch a target-branch pipeline by hand.
+
+`tests/deliver-pipeline-watch.test.sh` (106 assertions) drives the script with
 a fixture `curl`. Nothing has been run against a live forge: the GitLab and
 GitHub response shapes come from their API docs. GitHub covers Actions only,
 and its token needs `Actions: Read-only` (`Read and write` to retry). To

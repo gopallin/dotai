@@ -50,6 +50,8 @@ url=""; for a in "$@"; do url=$a; done
 printf '%s\n' "$*" >> "$FIX/calls.log"
 case "$url" in
   */merge_requests/*/pipelines*) key=mr_pipelines ;;
+  */merge_requests/[0-9]*)       key=mr ;;
+  */pulls/[0-9]*)                key=pr ;;
   */pipelines\?sha=*)            key=sha_pipelines ;;
   */pipelines/*/jobs*)           key=jobs ;;
   */jobs/*/trace)                key=trace ;;
@@ -196,6 +198,88 @@ echo '[]' > "$FIX/sha_pipelines"
 run watch gitlab gitlab.com g/p "$SHA"
 expect "no pipeline" 4 "PIPELINE_STATUS=none"
 
+# ── A repo with no CI config is not waited on (dotai PR #63, 2026-12-08) ─────
+# The grace period exists for a pipeline that is about to appear. When the work
+# tree carries no CI config and the forge shows nothing, there is none coming.
+# GRACE=600 with TIMEOUT=0 answers `running` unless the shortcut fires.
+repo_case() { new_case; git init -q "$FIX/cwd"; }
+repo_case
+echo '{"workflow_runs":[]}' > "$FIX/runs"
+GRACE=600 POLL=1 TIMEOUT=0 run watch github github.com o/r "$SHA"
+expect "github, no workflows" 4 "PIPELINE_STATUS=none"
+has "github, no workflows" "no CI config for github"
+[ "$(calls 'actions/runs')" -ge 1 ] && ok || bad "no-CI shortcut answered without asking the forge"
+repo_case
+mkdir -p "$FIX/cwd/.github/workflows"; echo 'on: push' > "$FIX/cwd/.github/workflows/ci.yaml"
+echo '{"workflow_runs":[]}' > "$FIX/runs"
+GRACE=600 POLL=1 TIMEOUT=0 run watch github github.com o/r "$SHA"
+expect "github, has a workflow" 3 "PIPELINE_STATUS=running"
+repo_case
+echo '[]' > "$FIX/sha_pipelines"
+GRACE=600 POLL=1 TIMEOUT=0 run watch gitlab gitlab.com g/p "$SHA"
+expect "gitlab, no .gitlab-ci.yml" 4 "PIPELINE_STATUS=none"
+repo_case
+echo 'stages: [test]' > "$FIX/cwd/.gitlab-ci.yml"
+echo '[]' > "$FIX/sha_pipelines"
+GRACE=600 POLL=1 TIMEOUT=0 run watch gitlab gitlab.com g/p "$SHA"
+expect "gitlab, has .gitlab-ci.yml" 3 "PIPELINE_STATUS=running"
+# CI configured outside the repo: the forge has a pipeline, so it is watched.
+repo_case
+gl 55 "$SHA" success > "$FIX/sha_pipelines"
+GRACE=600 run watch gitlab gitlab.com g/p "$SHA"
+expect "gitlab, external CI config" 0 "PIPELINE_STATUS=success"
+# The other forge's file says nothing about this one.
+repo_case
+echo 'stages: [test]' > "$FIX/cwd/.gitlab-ci.yml"
+echo '{"workflow_runs":[]}' > "$FIX/runs"
+GRACE=600 POLL=1 TIMEOUT=0 run watch github github.com o/r "$SHA"
+expect "github, only a gitlab file" 4 "PIPELINE_STATUS=none"
+
+# ── A merged MR/PR ends the watch (owner's rule, 2026-12-08) ─────────────────
+# A session kept polling the post-merge pipelines on the target branches after
+# both MRs were merged. Merged is the end of the delivery, whatever is running.
+new_case
+echo '{"state":"merged"}' > "$FIX/mr"
+gl 60 "$SHA" running > "$FIX/sha_pipelines"; cp "$FIX/sha_pipelines" "$FIX/mr_pipelines"
+run watch gitlab gitlab.com g/p "$SHA" 7
+expect "gitlab merged, pipeline running" 0 "PIPELINE_STATUS=merged"
+[ "$(calls 'pipelines?sha=')" = 0 ] && ok || bad "merged: the pipelines were still read after the MR was known to be merged"
+new_case
+echo '{"state":"merged"}' > "$FIX/mr"
+gl 61 "$SHA" failed > "$FIX/sha_pipelines"; cp "$FIX/sha_pipelines" "$FIX/mr_pipelines"
+run watch gitlab gitlab.com g/p "$SHA" 7
+expect "gitlab merged, pipeline failed" 0 "PIPELINE_STATUS=merged"
+for state in opened closed locked; do
+  new_case
+  printf '{"state":"%s"}' "$state" > "$FIX/mr"
+  gl 62 "$SHA" running > "$FIX/sha_pipelines"; cp "$FIX/sha_pipelines" "$FIX/mr_pipelines"
+  TIMEOUT=0 run watch gitlab gitlab.com g/p "$SHA" 7
+  expect "gitlab $state is still watched" 3 "PIPELINE_STATUS=running"
+done
+# The MR endpoint failing must not read as merged.
+new_case
+echo '{"state":"merged"}' > "$FIX/mr"; echo 500 > "$FIX/mr.code"
+gl 63 "$SHA" running > "$FIX/sha_pipelines"; cp "$FIX/sha_pipelines" "$FIX/mr_pipelines"
+TIMEOUT=0 run watch gitlab gitlab.com g/p "$SHA" 7
+expect "gitlab MR unreadable" 3 "PIPELINE_STATUS=running"
+# Without an MR there is nothing to ask.
+new_case
+echo '{"state":"merged"}' > "$FIX/mr"
+gl 64 "$SHA" running > "$FIX/sha_pipelines"
+TIMEOUT=0 run watch gitlab gitlab.com g/p "$SHA"
+expect "no mr_iid" 3 "PIPELINE_STATUS=running"
+[ "$(calls 'merge_requests/')" = 0 ] && ok || bad "no mr_iid: a merge request was queried anyway"
+new_case
+echo '{"merged":true,"state":"closed"}' > "$FIX/pr"
+echo '{"workflow_runs":[]}' > "$FIX/runs"
+GRACE=600 run watch github github.com o/r "$SHA" 63
+expect "github merged" 0 "PIPELINE_STATUS=merged"
+new_case
+echo '{"merged":false,"state":"closed"}' > "$FIX/pr"
+echo '{"workflow_runs":[]}' > "$FIX/runs"
+GRACE=600 POLL=1 TIMEOUT=0 run watch github github.com o/r "$SHA" 63
+expect "github closed, not merged" 3 "PIPELINE_STATUS=running"
+
 # ── Settled but not green ────────────────────────────────────────────────────
 for st in manual canceled skipped; do
   new_case
@@ -315,7 +399,7 @@ run retry github github.com gopallin/dotai "$SHA" 921 "test (20.x)"
 # but the skill never mentions is one the agent has to guess at.
 grep -q '^### Step 6' "$SKILL" && ok || bad "SKILL.md has no Step 6"
 STEP6=$(awk '/^### Step 6/{g=1} /^## Verification/{g=0} g' "$SKILL")
-for st in success failed running none canceled manual skipped timeout unknown; do
+for st in success merged failed running none canceled manual skipped timeout unknown; do
   grep -Fq "finish $st" "$WATCH" || grep -Fq "echo $st" "$WATCH" || bad "script no longer produces '$st' — update this list"
   printf '%s' "$STEP6" | grep -Fq "\`$st\`" && ok || bad "SKILL.md Step 6 does not say what PIPELINE_STATUS=$st means"
 done

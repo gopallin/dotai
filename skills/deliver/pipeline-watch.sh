@@ -16,6 +16,8 @@
 # watch — polls until the pipelines for <sha> settle, then prints one line:
 #
 #   PIPELINE_STATUS=success   exit 0   every pipeline for this sha is green
+#   PIPELINE_STATUS=merged    exit 0   the MR/PR given as [mr_iid] is merged —
+#                                      nothing is left to watch
 #   PIPELINE_STATUS=failed    exit 1   failed jobs + log tails are printed above
 #   PIPELINE_STATUS=running   exit 3   this call's time budget ran out — call again
 #   PIPELINE_STATUS=<other>   exit 4   none | canceled | manual | skipped |
@@ -32,6 +34,8 @@
 #   - A non-failed terminal state is believed only when two consecutive polls
 #     agree. A branch pipeline can go green before the MR pipeline is created.
 #   - An API error is `unknown`, never `success`.
+#   - A merged MR/PR ends the watch. The pipeline the forge then starts on the
+#     target branch belongs to that branch, not to this delivery.
 #   - The token is never printed.
 #
 # No `set -e`: curl and jq failures are this script's signal and are handled
@@ -63,7 +67,7 @@ MAX_JOBS=5
 finish() {
   echo "PIPELINE_STATUS=$1"
   case "$1" in
-    success) exit 0 ;;
+    success|merged) exit 0 ;;
     failed)  exit 1 ;;
     running) exit 3 ;;
     *)       exit 4 ;;
@@ -304,6 +308,47 @@ $ROWS
 EOF
 }
 
+# True when cwd is a work tree that carries no CI config for this forge. Then
+# the 90-second wait for a pipeline to appear is a wait for nothing (dotai
+# PR #63, 2026-12-08). Outside a work tree nothing is known, so it is false and
+# the grace period stands. It is only consulted after the forge itself has
+# answered "no pipeline for this sha": a GitLab project whose CI file lives
+# outside the repo is watched as soon as its pipeline shows up there.
+no_ci_config() {
+  local root f
+  root=$(git rev-parse --show-toplevel 2>/dev/null) || return 1
+  [ -n "$root" ] || return 1
+  case "$ROUTE" in
+    gitlab) [ ! -f "$root/.gitlab-ci.yml" ] ;;
+    github)
+      # One loop, not `ls a/*.yml a/*.yaml`: ls fails when either glob is
+      # unmatched, which would call a repo with only ci.yaml CI-less.
+      for f in "$root"/.github/workflows/*.yml "$root"/.github/workflows/*.yaml; do
+        [ -f "$f" ] && return 1
+      done
+      return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# mr_merged — true only when the forge answers 2xx and says the MR/PR named on
+# the command line is merged. An error, or no [mr_iid], is "not merged": the
+# watch goes on rather than ending on a guess. The owner's rule (2026-12-08):
+# a merged MR/PR is the end of the delivery; a session had kept polling the
+# two post-merge pipelines on the target branches after both MRs were merged.
+mr_merged() {
+  [ -n "$MR" ] || return 1
+  case "$ROUTE" in
+    gitlab)
+      api "$BASE/merge_requests/$MR" || return 1
+      [ "$(printf '%s' "$API_BODY" | jq -r '.state // empty' 2>/dev/null)" = merged ] ;;
+    github)
+      api "$BASE/pulls/$MR" || return 1
+      [ "$(printf '%s' "$API_BODY" | jq -r '.merged // false' 2>/dev/null)" = true ] ;;
+    *) return 1 ;;
+  esac
+}
+
 do_watch() {
   local start first now agg key prev_key="" errs=0 printed="unset"
   start=$(date +%s)
@@ -311,6 +356,11 @@ do_watch() {
 
   while :; do
     now=$(date +%s)
+    # Before snapshot, so snapshot's API_CODE is the one the error path reads.
+    if mr_merged; then
+      echo "PIPELINE_NOTE MR/PR $MR is merged — the watch ends here; a pipeline on the target branch is not this delivery's"
+      finish merged
+    fi
     if snapshot; then
       errs=0
       if [ "$ROWS" != "$printed" ]; then print_rows; printed=$ROWS; fi
@@ -318,6 +368,10 @@ do_watch() {
         prev_key=""
         if [ $((now - first)) -ge "$GRACE" ]; then
           echo "PIPELINE_NOTE no pipeline exists for $SHA ${GRACE}s after the first check"
+          finish none
+        fi
+        if no_ci_config; then
+          echo "PIPELINE_NOTE this repository has no CI config for $ROUTE and the forge shows no pipeline for $SHA — not waiting"
           finish none
         fi
       else

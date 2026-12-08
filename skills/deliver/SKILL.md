@@ -538,13 +538,20 @@ Its last line is the verdict:
 | `PIPELINE_STATUS=` | Exit | Meaning | Do |
 |---|---|---|---|
 | `success` | 0 | every pipeline for this sha is green | report delivered |
+| `merged` | 0 | the MR/PR was merged while being watched | stop; report merged — nothing is left to watch |
 | `failed` | 1 | failed jobs and their log tails are printed above it | the fix loop below |
 | `running` | 3 | this foreground call ran out of time | run the same command again, now |
 | `timeout` | 4 | not settled 60 minutes after the first check | stop; report **still running**, with the URL |
-| `none` | 4 | no pipeline for this sha after 90 s | stop; say no pipeline ran |
+| `none` | 4 | no pipeline for this sha after 90 s — or at once, when the repo has no CI config (`.gitlab-ci.yml` / `.github/workflows/`) and the forge shows none | stop; say no pipeline ran |
 | `manual` | 4 | waiting on a job a person must start | stop; name it — never trigger it |
 | `canceled` / `skipped` | 4 | ended, or never started, without running the jobs | stop; report as is |
 | `unknown` | 4 | the forge could not be read; the reason is printed | stop; give the printed fix |
+
+**A merged MR/PR ends the watch.** The pipeline the forge starts on the target
+branch after a merge is that branch's, not this delivery's: do not watch it,
+and do not start a polling loop of your own for it — not even when the user
+asked to "watch until the pipeline is clean". If the user tells you the MR/PR
+is merged while a watcher is still running, stop the watcher.
 
 Only `success` is green. Every other row is reported as what it is — a
 delivery whose pipeline did not pass is **not delivered**, however clean
