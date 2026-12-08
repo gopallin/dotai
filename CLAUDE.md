@@ -365,7 +365,14 @@ rejected for now: a 20-minute pipeline would refuse the stop over and over,
 which is the 2026-10-01 loop again. Promote it only after Step 6 is skipped
 twice.
 
-`tests/deliver-pipeline-watch.test.sh` (82 assertions) drives the script with
+Waiting is priced by how often the command returns, since each return re-reads
+the session context. So on Claude Code Step 6 runs one background call with
+`DOTAI_PIPELINE_TIMEOUT=3600` and is called back when it exits; Codex and agy
+keep nine-minute foreground calls. That the harness calls back after a
+background command is `[doc]` (the Bash tool's own description), not yet seen
+from an installed `/deliver`.
+
+`tests/deliver-pipeline-watch.test.sh` (86 assertions) drives the script with
 a fixture `curl`. Nothing has been run against a live forge: the GitLab and
 GitHub response shapes come from their API docs. GitHub covers Actions only,
 and its token needs `Actions: Read-only` (`Read and write` to retry). To

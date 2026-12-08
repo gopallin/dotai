@@ -420,8 +420,8 @@ unintended host.
 ### Step 6: Watch the Pipeline Until It Settles (default: yes)
 
 Skip only on `--no-watch`. Otherwise this step runs after **every** push this
-skill makes — with or without an MR/PR — and the turn does not end while the
-pipeline is still running.
+skill makes — with or without an MR/PR — and the delivery is not reported as
+finished while the pipeline is still running.
 
 The polling, the sha matching and the verdict are done by
 `pipeline-watch.sh`, which ships next to this file. Do not replace it with
@@ -444,14 +444,32 @@ bash "$WATCH" watch "$ROUTE" "$FORGE_HOST" "$PROJECT_PATH" "$SHA" "$MR_IID"
 With `--no-mr` Step 5 computed none of these: run its *Detect the forge* and
 routing blocks first. `route=unknown` cannot be watched — say so and stop.
 
-A call waits up to about nine minutes (give the command a ten-minute
-timeout). Its last line is the verdict:
+**How to wait — this decides what the wait costs.** Every time the command
+returns, the whole session context is read again. The polling itself is free;
+the returns are not.
+
+- **Claude Code: one background call that waits to the end.** Run the `watch`
+  line with the Bash tool's `run_in_background: true` and the 60-minute budget
+  in front of it:
+
+  ```bash
+  DOTAI_PIPELINE_TIMEOUT=3600 bash "$WATCH" watch "$ROUTE" "$FORGE_HOST" "$PROJECT_PATH" "$SHA" "$MR_IID"
+  ```
+
+  Say that the pipeline is being watched, then stop: the harness calls you
+  back when the command exits, and its last line is the verdict. Do not poll
+  its output and do not start a second watcher. It never answers `running`.
+- **Codex / agy, or wherever a background command does not call you back:**
+  run the plain `watch` line in the foreground. A call waits up to about nine
+  minutes (give the command a ten-minute timeout); on `running`, run it again.
+
+Its last line is the verdict:
 
 | `PIPELINE_STATUS=` | Exit | Meaning | Do |
 |---|---|---|---|
 | `success` | 0 | every pipeline for this sha is green | report delivered |
 | `failed` | 1 | failed jobs and their log tails are printed above it | the fix loop below |
-| `running` | 3 | this call ran out of time | run the same command again, now |
+| `running` | 3 | this foreground call ran out of time | run the same command again, now |
 | `timeout` | 4 | not settled 60 minutes after the first check | stop; report **still running**, with the URL |
 | `none` | 4 | no pipeline for this sha after 90 s | stop; say no pipeline ran |
 | `manual` | 4 | waiting on a job a person must start | stop; name it — never trigger it |

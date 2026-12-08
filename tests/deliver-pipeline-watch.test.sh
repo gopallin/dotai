@@ -118,7 +118,9 @@ new_case
 echo '[]' > "$FIX/mr_pipelines.1"
 gl 22 "$SHA" running merge_request_event > "$FIX/mr_pipelines"
 gl 21 "$SHA" success > "$FIX/sha_pipelines"
-POLL=1 TIMEOUT=1 run watch gitlab gitlab.com g/p "$SHA" 7
+# TIMEOUT leaves room for a second poll even when the clock ticks over between
+# the script's start and its first check.
+POLL=1 TIMEOUT=3 run watch gitlab gitlab.com g/p "$SHA" 7
 expect "late MR pipeline" 3 "PIPELINE_STATUS=running"
 [ "$(calls 'merge_requests/7/pipelines')" -ge 2 ] && ok \
   || bad "late MR pipeline: a green first poll was accepted without a second look"
@@ -171,6 +173,18 @@ gl 61 "$SHA" running > "$FIX/sha_pipelines"
 echo "watch $SHA $(( $(date +%s) - 4000 ))" > "$FIX/dotai-pipeline-watch"
 POLL=1 TIMEOUT=0 run watch gitlab gitlab.com g/p "$SHA"
 expect "total budget" 4 "PIPELINE_STATUS=timeout"
+
+# ── Background mode: one call given the whole budget never answers `running` ─
+# Claude Code runs the watcher in the background with TIMEOUT = TOTAL so the
+# session is re-read once, not once per nine minutes. Such a call must end in a
+# verdict; `running` would leave nobody to run it again.
+new_case
+gl 62 "$SHA" running > "$FIX/sha_pipelines"
+# POLL does not divide the budget here, as 20 does not divide 3600 minus the
+# time the requests take: the call budget runs out one poll before the total.
+POLL=2 TIMEOUT=3 TOTAL=3 run watch gitlab gitlab.com g/p "$SHA"
+expect "background budget" 4 "PIPELINE_STATUS=timeout"
+[ "$(calls 'pipelines?sha=')" -ge 2 ] && ok || bad "background budget: the call gave up before its budget was spent"
 
 # ── No pipeline yet is waited for; none after the grace period is `none` ─────
 new_case
@@ -311,6 +325,11 @@ printf '%s' "$STEP6" | grep -Eqi '(three|3) fix' && ok || bad "Step 6 lost the c
 printf '%s' "$STEP6" | grep -Fq 'allow_failure' && ok || bad "Step 6 no longer forbids allow_failure as a fix"
 printf '%s' "$STEP6" | grep -Fqi 'force-push' && ok || bad "Step 6 no longer forbids force-pushing a fix"
 printf '%s' "$STEP6" | grep -Fqi 'never merge' && ok || bad "Step 6 no longer forbids merging"
+# Waiting in nine-minute foreground calls re-reads the session once per call.
+# On Claude Code the step must ask for one background call with the full budget.
+printf '%s' "$STEP6" | grep -Fq 'run_in_background' && ok || bad "Step 6 no longer runs the watcher in the background on Claude Code"
+printf '%s' "$STEP6" | grep -Fq 'DOTAI_PIPELINE_TIMEOUT=3600 bash "$WATCH" watch' && ok \
+  || bad "Step 6's background call does not carry the full 60-minute budget"
 grep -Fq -- '--no-watch' "$SKILL" && ok || bad "SKILL.md lost the --no-watch option"
 grep -Fq 'watch=yes' "$SKILL" && ok || bad "the echoed decision line does not show watch="
 

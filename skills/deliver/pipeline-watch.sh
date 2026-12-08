@@ -50,7 +50,11 @@ num() {  # num <value> <default>
 }
 
 POLL=$(num "${DOTAI_PIPELINE_POLL:-}" 20)            # seconds between polls
-TIMEOUT=$(num "${DOTAI_PIPELINE_TIMEOUT:-}" 540)     # one call's budget
+# One call's budget. 540 fits a ten-minute foreground tool call. A caller that
+# is called back when the command exits (Claude Code, run in the background)
+# sets it to TOTAL: every return re-reads the session context, so one long
+# call costs a fraction of seven short ones.
+TIMEOUT=$(num "${DOTAI_PIPELINE_TIMEOUT:-}" 540)
 TOTAL=$(num "${DOTAI_PIPELINE_TOTAL:-}" 3600)        # all calls for one sha
 GRACE=$(num "${DOTAI_PIPELINE_GRACE:-}" 90)          # wait this long for a pipeline to appear
 LOG_LINES=$(num "${DOTAI_PIPELINE_LOG_LINES:-}" 80)
@@ -345,6 +349,13 @@ do_watch() {
       finish timeout
     fi
     if [ $((now - start + POLL)) -gt "$TIMEOUT" ]; then
+      # Out of call budget. If the total budget ends before the next poll
+      # would, this is the end of the wait, not a request to be called again:
+      # a background caller given TIMEOUT = TOTAL has nobody to call it again.
+      if [ $((now - first + POLL)) -ge "$TOTAL" ]; then
+        echo "PIPELINE_NOTE still not settled $((now - first))s after the first check (limit ${TOTAL}s)"
+        finish timeout
+      fi
       echo "PIPELINE_NOTE waited $((now - first))s of ${TOTAL}s in total — run the same command again"
       finish running
     fi
