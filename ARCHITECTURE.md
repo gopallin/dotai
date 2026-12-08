@@ -434,7 +434,7 @@ CLI — see `tests/skills-install.test.sh`.
 | Command | Role |
 |---|---|
 | `/precommit` | The quality pipeline. `precommit.md` documents the output format and the stop-guard contract; **`precommit.sh` is the executor** — tracked project override → tech-stack detection → lint/build/test, or generic mode. It prints `PRECOMMIT_STATUS=` / `PRECOMMIT_MODE=` and writes the receipt that `stop-guard.sh` reads: `status=`, `mode=`, `tree=` (the gate), plus `ts=`, `session=`, `branch=` and one `file=<sha256>\t<path>` line per pending file (the report — see §4). |
-| `/plan` | Single-session design planning: one-question-at-a-time grilling, coverage check, save as `plan-{key}.md`, optionally decompose into context-window-sized tickets（Codex 以 `/prompts:plan` 呼叫，不與內建 `/plan` mode 衝突）。 |
+| `/plan` | Single-session design planning: one-question-at-a-time grilling, coverage check, then on `approved` a code plan is saved as `plan-{key}.md` and implemented without a further question (any other plan asks before saving); tickets only when asked for（Codex 以 `/prompts:plan` 呼叫，不與內建 `/plan` mode 衝突）。 |
 | `/map` | For work too big for one session: destination, fog of war, decision tickets — hands off to `/plan --from-map` once the map clears. |
 | `/next-ticket` | Pick up the next unblocked ticket, reading only `INDEX.md` plus one ticket file to keep context small. |
 | `/handoff` | Write a compact resume file before `/clear`. Local-only, never committed (ignored via `.git/info/exclude`). |
