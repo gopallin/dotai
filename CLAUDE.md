@@ -217,7 +217,8 @@ Ran but FAIL? Still cannot stop.
 │   ├── parallel-design-agents/SKILL.md ← multi-agent workflow to explore different design options
 │   ├── preflight/SKILL.md      ← environment verification checklist before starting work
 │   ├── reviewer-rules/SKILL.md ← single source for the L1/L2/L3 review protocol (used by /ground + /deliver)
-│   └── deliver/SKILL.md        ← /deliver (was /ship until 2026-12-02 — Claude Code reserves that name) test → L1/L2/L3 review → commit → push → open MR/PR (forge-routed; MR on by default, `--no-mr` / `--release[=name]` / `--target` flip it per run)
+│   └── deliver/SKILL.md        ← /deliver (was /ship until 2026-12-02 — Claude Code reserves that name) test → L1/L2/L3 review → commit → push → open MR/PR (forge-routed; MR on by default, `--no-mr` / `--release[=name]` / `--target` flip it per run) → watch that push's pipeline and fix it until it settles (`--no-watch` to skip)
+│   └── deliver/pipeline-watch.sh ← /deliver Step 6: polls the pipelines of ONE sha until they settle, prints failed jobs + log tails and `PIPELINE_STATUS=`; `retry` re-runs a job once per sha
 ├── hooks/
 │   ├── hooks.json              ← hook event declarations
 │   ├── claude/
@@ -344,6 +345,39 @@ Known limits:
 
 `tests/skill-probe.test.sh` (64 assertions, fixtures only — no live CLI call).
 Dated notes below that say `/ship` describe what was true then.
+
+**`/deliver` watches the pipeline — 2026-12-08, `[unverified]`.** `/deliver`
+ended when the MR/PR was open, and the pipeline's errors were found later by
+hand. Step 6 now watches the pipeline of the pushed sha and loops fix → commit
+→ push until it settles. The watching is `skills/deliver/pipeline-watch.sh`,
+not prose, because two mistakes are easy to make by hand: reading the previous
+push's pipeline as this one's, and calling a green branch pipeline done before
+the MR pipeline exists. Only a pipeline whose sha matches counts, and a
+non-failed end state needs two polls that agree.
+
+The owner's limits: at most three fix rounds; an infra failure is retried once
+per job (`retry`, keyed on sha + job name, since GitLab gives a re-run a new
+id); 60 minutes in total per sha (`$GIT_DIR/dotai-pipeline-watch`); never
+weaken a test or the CI config, never force-push, never merge.
+
+It is a skill step, not a hook, so an agent can still skip it. A Stop hook was
+rejected for now: a 20-minute pipeline would refuse the stop over and over,
+which is the 2026-10-01 loop again. Promote it only after Step 6 is skipped
+twice.
+
+Waiting is priced by how often the command returns, since each return re-reads
+the session context. So on Claude Code Step 6 runs one background call with
+`DOTAI_PIPELINE_TIMEOUT=3600` and is called back when it exits; Codex and agy
+keep nine-minute foreground calls. That the harness calls back after a
+background command is `[doc]` (the Bash tool's own description), not yet seen
+from an installed `/deliver`.
+
+`tests/deliver-pipeline-watch.test.sh` (86 assertions) drives the script with
+a fixture `curl`. Nothing has been run against a live forge: the GitLab and
+GitHub response shapes come from their API docs. GitHub covers Actions only,
+and its token needs `Actions: Read-only` (`Read and write` to retry). To
+confirm, `/deliver` a branch in a GitLab repo with CI and check that the
+printed pipeline id and status match the MR page.
 
 **Where reviewer rules live.** The L1/L2/L3 checklist was inlined in both
 `ground` and `ship` and had already drifted between them, while naming one
