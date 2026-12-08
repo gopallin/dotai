@@ -123,6 +123,21 @@ grep -Fqx 'name: precommit' "$TEST_HOME/.gemini/config/skills/precommit/SKILL.md
   exit 1
 }
 
+# A skill may ship a helper beside its SKILL.md, and /deliver Step 6 runs one:
+# pipeline-watch.sh, looked up under exactly these three roots. An installer
+# that copied only SKILL.md would leave Step 6 with nothing to run, and the
+# skill would still look installed.
+for root in "$TEST_HOME/.claude/skills" "$TEST_HOME/.codex/skills" "$TEST_HOME/.gemini/config/skills"; do
+  [ -f "$root/deliver/pipeline-watch.sh" ] || {
+    echo "❌ $root/deliver/pipeline-watch.sh not installed beside the deliver skill" >&2
+    exit 1
+  }
+  cmp -s "$ROOT/skills/deliver/pipeline-watch.sh" "$root/deliver/pipeline-watch.sh" || {
+    echo "❌ $root/deliver/pipeline-watch.sh differs from the source" >&2
+    exit 1
+  }
+done
+
 # The installers print a summary of what they installed. It used to be a hardcoded
 # list and had already gone stale (it omitted reviewer-rules), so assert the summary
 # names every skill actually shipped — a doc that lies about coverage is worse than
