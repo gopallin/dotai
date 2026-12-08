@@ -181,5 +181,43 @@ grep -Fq 'One `/deliver` ships one repository' "$SKILL" && PASS=$((PASS+1)) || {
   FAIL=$((FAIL+1)); echo "❌ skill does not say that a sibling repo needs its own /deliver" >&2
 }
 
+# Frontend screenshot (Step 4.7). The owner's rules: taken before the body is
+# built, embedded on GitLab only (GitHub has no REST API for PR images), and it
+# must never stop the MR/PR from being opened.
+L47=$(grep -n '^### Step 4\.7' "$SKILL" | head -1 | cut -d: -f1)
+L5=$(grep -n '^### Step 5:' "$SKILL" | head -1 | cut -d: -f1)
+if [ -n "$L47" ] && [ -n "$L5" ] && [ "$L47" -lt "$L5" ]; then PASS=$((PASS+1)); else
+  FAIL=$((FAIL+1)); echo "❌ Step 4.7 (screenshot) is missing or comes after Step 5" >&2
+fi
+SHOT_SECTION=$(awk '/^### Step 4\.7/{f=1} /^### Step 5:/{f=0} f' "$SKILL")
+for needle in '--no-screenshot' '--no-mr' 'never blocks the delivery' \
+              'the PID you started' 'Never screenshot staging or production' \
+              'save_to_disk' '--headless'; do
+  printf '%s' "$SHOT_SECTION" | grep -Fq -- "$needle" && PASS=$((PASS+1)) || {
+    FAIL=$((FAIL+1)); echo "❌ Step 4.7 lost a rule: $needle" >&2
+  }
+done
+# The UI-file filter is what decides whether the step runs at all: run it.
+UI_RE=$(printf '%s' "$SHOT_SECTION" | sed -n "s/.*grep -E '\(.*\)'.*/\1/p" | head -1)
+[ -n "$UI_RE" ] || { FAIL=$((FAIL+1)); echo "❌ could not extract the UI-file pattern from Step 4.7" >&2; }
+for f in src/views/Order.vue src/App.tsx src/a.jsx src/style.scss index.html; do
+  printf '%s\n' "$f" | grep -qE "$UI_RE" && PASS=$((PASS+1)) || {
+    FAIL=$((FAIL+1)); echo "❌ $f is not treated as a UI file" >&2; }
+done
+for f in app/Services/Order.php src/api/client.ts tests/order.spec.js docs/html.md package.json; do
+  if printf '%s\n' "$f" | grep -qE "$UI_RE"; then
+    FAIL=$((FAIL+1)); echo "❌ $f would trigger a screenshot" >&2
+  else PASS=$((PASS+1)); fi
+done
+# The upload sends $GITLAB_TOKEN, so it must sit behind the gitlab host match
+# and must not appear on the GitHub path.
+if grep -Fq '/uploads' "$SKILL" && grep -B3 -F -- '--form "file=@$SCREENSHOT_FILE"' "$SKILL" | grep -Fq '*gitlab*)'; then
+  PASS=$((PASS+1)); else
+  FAIL=$((FAIL+1)); echo "❌ screenshot upload is not guarded by the gitlab host match" >&2
+fi
+if printf '%s' "$GH_SECTION" | grep -Fq '/uploads'; then
+  FAIL=$((FAIL+1)); echo "❌ GitHub path calls an uploads endpoint" >&2
+else PASS=$((PASS+1)); fi
+
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]
