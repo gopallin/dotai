@@ -217,8 +217,8 @@ Ran but FAIL? Still cannot stop.
 │   ├── parallel-design-agents/SKILL.md ← multi-agent workflow to explore different design options
 │   ├── preflight/SKILL.md      ← environment verification checklist before starting work
 │   ├── reviewer-rules/SKILL.md ← single source for the L1/L2/L3 review protocol (used by /ground + /deliver)
-│   └── deliver/SKILL.md        ← /deliver (was /ship until 2026-12-02 — Claude Code reserves that name) test → L1/L2/L3 review → commit → push → open MR/PR (forge-routed; MR on by default, `--no-mr` / `--release[=name]` / `--target` flip it per run) → watch that push's pipeline and fix it until it settles (`--no-watch` to skip); a UI change gets a dev-server screenshot in the GitLab MR body (Step 4.7, `--no-screenshot` to skip)
-│   └── deliver/pipeline-watch.sh ← /deliver Step 6: polls the pipelines of ONE sha until they settle, prints failed jobs + log tails and `PIPELINE_STATUS=`; `retry` re-runs a job once per sha
+│   └── deliver/SKILL.md        ← /deliver (was /ship until 2026-12-02 — Claude Code reserves that name) test → L1/L2/L3 review → commit → push → open MR/PR (forge-routed; MR on by default, `--no-mr` / `--release[=name]` / `--target` flip it per run) → watch that push's pipeline and fix it until it settles, then answer the MR/PR's unresolved review threads (`--no-watch` to skip); a UI change gets a dev-server screenshot in the GitLab MR body (Step 4.7, `--no-screenshot` to skip)
+│   └── deliver/pipeline-watch.sh ← /deliver Step 6: polls the pipelines of ONE sha until they settle, prints failed jobs + log tails and `PIPELINE_STATUS=`; once green it reads the MR/PR's review threads (`threads` when one is unanswered); `retry` re-runs a job once per sha; `reply` answers a thread (there is no resolve)
 ├── hooks/
 │   ├── hooks.json              ← hook event declarations
 │   ├── claude/
@@ -385,12 +385,44 @@ after both MRs were merged. The script now asks the forge for the MR/PR state
 on every poll and answers `merged` (exit 0); an unreadable MR is not merged.
 Step 6 also says not to watch a target-branch pipeline by hand.
 
-`tests/deliver-pipeline-watch.test.sh` (106 assertions) drives the script with
-a fixture `curl`. Nothing has been run against a live forge: the GitLab and
-GitHub response shapes come from their API docs. GitHub covers Actions only,
-and its token needs `Actions: Read-only` (`Read and write` to retry). To
-confirm, `/deliver` a branch in a GitLab repo with CI and check that the
-printed pipeline id and status match the MR page.
+A green pipeline is not a finished delivery while a reviewer waits
+(2026-12-10). nxl-shipping-server !983 was reported delivered while a
+review-bot thread was blocking its merge: Step 6 only read pipelines. With an
+MR/PR the script now reads its review threads once the pipeline is green and
+answers `threads` (exit 5) when one is resolvable, unresolved, and its last
+note is not by the token's own user. The skill then fixes or rebuts each
+thread and replies through `pipeline-watch.sh reply`; review fixes share the
+three-round cap with pipeline fixes. Three decisions worth keeping:
+
+- **Answering ends the script's interest; resolving is never done.** The
+  script has `reply` and no resolve, and a test fails if one appears.
+  Resolving the last thread can release an auto-merge, which is merging by
+  another name. (Pushing a fix also cancels an auto-merge the user had set —
+  Step 6 says to report that, not to set it again.)
+- **GitLab system notes are not answers.** When a push changes a commented
+  line GitLab adds "changed this line in version 2 of the diff" to the thread
+  under the pusher's name. Counted as a reply, every thread a fix touches
+  would be answered without a word. The fixtures did not have this shape; the
+  real payload of !983 did.
+- **When the reviewer posts differs per repository** (owner's correction,
+  2026-12-10): on !983 the bot posted at +5 min and the pipeline went green at
+  +9, but a reviewer started by the pipeline's success always comes after it.
+  So the script waits up to `DOTAI_REVIEW_GRACE` (300 s) from the first green
+  (`green <sha> <ts>` in `$GIT_DIR/dotai-pipeline-watch`, shared across
+  calls) and leaves early only when somebody else has spoken and two looks in
+  a row found nothing waiting. A repo with no reviewer pays the full wait
+  unless the call sets it to 0.
+
+`tests/deliver-pipeline-watch.test.sh` (170 assertions) drives the script with
+a fixture `curl`. `[probed]` on 2026-12-10 against a live GitLab: `watch`
+printed pending → running → success for an MR pipeline and `merged` for a
+merged MR, with ids matching the MR page; the thread filters were run over
+the real discussions payload of !983. Still `[unverified]`: `threads` and
+`reply` end to end on GitLab (the thread was resolved before the new script
+could be run), and everything on GitHub — its shapes come from the API docs,
+including `reviews{totalCount}` without a page size. GitHub covers Actions
+only; its token needs `Actions: Read-only` (`Read and write` to retry) and
+`Pull requests: Read-only` (`Read and write` to reply).
 
 **`/deliver` attaches a frontend screenshot — 2026-12-08, `[unverified]`.**
 Step 4.7 runs when the diff holds a UI file (`vue|tsx|jsx|css|scss|html`) and
