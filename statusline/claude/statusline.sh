@@ -52,7 +52,17 @@ win=$(jqr '.context_window.context_window_size // 0')
 # --- context segment ---
 if [ -n "$used_pct" ]; then
   up=$(intpct "$used_pct")
-  ctx="ctx [$(bar "$up")] $(fmtk "$in_tok")/$(fmtk "$win") ${up}%"
+  # Since Claude Code 2.1.336 used_percentage is total_input_tokens as a share
+  # of the AUTO-COMPACT window, not of context_window_size (it is the latter
+  # only when auto-compact is off). The payload does not carry that window, so
+  # derive it — otherwise the line reads "337k/1000k 84%", two true numbers
+  # with different denominators. Never above the real window; with nothing to
+  # derive from (0% or 0 tokens) fall back to the real window.
+  den=$(awk -v t="$in_tok" -v p="$used_pct" -v w="$win" 'BEGIN{
+    d = (p > 0 && t > 0) ? t * 100 / p : w;
+    if (w > 0 && d > w) d = w;
+    printf "%.0f", d }')
+  ctx="ctx [$(bar "$up")] $(fmtk "$in_tok")/$(fmtk "$den") ${up}%"
 else
   # null before first API call / right after /compact
   ctx="ctx [$(bar 0)] —"
