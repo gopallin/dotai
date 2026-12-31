@@ -409,6 +409,7 @@ stdout, ignoring the exit code (see CLAUDE.md §agy Hook Contract).
 | `gcloud` | This machine has no native `gcloud`/`kubectl`: every call runs in the `google/cloud-sdk` docker image with `~/.config/gcloud-cli` (login, expires daily) and `~/.config/gcloud-cli/kube` (kubeconfig) mounted. Carries the Logging / Pub/Sub / Monitoring-REST query templates and the dead-letter and `seek` cautions; project IDs stay in each project's own skill. |
 | `preflight` | Environment audit (branch, git state, env vars, MCP). |
 | `parallel-design-agents` | Fan out multiple agents over competing design options, then synthesize. |
+| `review-judge` | The deep review at the end of planned work, run by `/plan` Step 9 and `/next-ticket` before `/precommit`. A **reviewer** subagent reads the diff (merge-base to working tree, untracked files included) against the plan's Constraints and How It Fails only, never Chosen Direction. A fresh **judge** subagent then verifies each finding against the code, seeing the reviewer's findings but not its notes. Both run one model tier below the main agent (Fable→opus, Opus→sonnet, Sonnet→haiku, Haiku refuses). The main agent relays both verbatim, fixes what was upheld (partly upheld: the judge's way), asks about "cannot tell", and runs no second round. Prompt-only, no hook: it escalates to a receipt only if it is skipped twice. Claude Code only; a failed subagent never becomes a self-review. `review-gate` stays as the per-commit backstop. `[unverified]` until a first real run. |
 
 **Format:** one directory per skill, containing `SKILL.md` with YAML frontmatter
 ```yaml
@@ -777,8 +778,8 @@ When Claude Code restarts, it reads `~/.claude/settings.json` and activates hook
 
 ### Available Skills
 
-`ground`, `deliver`, `reviewer-rules`, `git-push`, `gcloud`, `preflight`,
-`parallel-design-agents` — see §5.
+`ground`, `deliver`, `reviewer-rules`, `review-judge`, `git-push`, `gcloud`,
+`preflight`, `parallel-design-agents` — see §5.
 
 ### Available Rules
 
@@ -792,6 +793,7 @@ One of `laravel.md` / `vue.md` / `node.md`, chosen per session by
    → /ground                     grounding-guard blocks the first edit until PASS
                                  …and holds later edits to scope_files:
    → implement
+   → review-judge                reviewer + judge subagents, one tier below you (prompt-only)
    → /precommit                  stop-guard blocks the stop until PASS on THIS tree
    → /deliver                       test → commit → push → MR/PR
                                  review-gate (agent hook) reviews the diff at git commit

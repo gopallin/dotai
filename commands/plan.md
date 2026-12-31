@@ -339,3 +339,10 @@ implement. On `master`/`main`, switch to a feature branch first — branch-guard
 the edit otherwise. Approval of the plan covers writing the code; it does not cover
 `git commit` or `git push`.
 
+**When the implementation is written, run the `review-judge` skill before
+`/precommit`.** It reviews the diff against this plan's Constraints and How It Fails
+with two subagents one model tier below you, relays their verdicts verbatim, then
+you fix what the judge upheld. You wrote the code, so you do not review it. Claude
+Code only: on Codex/agy say the step is unsupported and go on to `/precommit`. Never
+review your own change in its place.
+

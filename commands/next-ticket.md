@@ -32,12 +32,17 @@ One ticket per session. This command exists so each work session starts from a f
 ## Step 4: Complete
 
 1. Verify every acceptance criterion — check the boxes in the ticket file.
-2. Run `/precommit` (stop-guard enforces this anyway).
-3. Set `status: done` in the ticket frontmatter and INDEX table.
-4. Fill the ticket's **Decision Log** with any non-obvious decisions made, then append a one-line gist to INDEX.md's **Decisions So Far** (`{NN}: {gist}`).
-5. If this ticket introduced or clarified domain terms and the project keeps a `CONTEXT.md` glossary, append them (`**{term}** — {one-line definition}`).
-6. Report: tickets remaining, and what the next frontier ticket is.
-7. Finish with:
+2. Run the `review-judge` skill in ticket mode before `/precommit`: it reviews
+   this slice against the ticket's Acceptance Criteria plus the plan's Constraints
+   and How It Fails, using two subagents one model tier below you. Then fix what the
+   judge upheld. Claude Code only: on Codex/agy say the step is unsupported and go
+   on. Never review your own slice in its place.
+3. Run `/precommit` (stop-guard enforces this anyway).
+4. Set `status: done` in the ticket frontmatter and INDEX table.
+5. Fill the ticket's **Decision Log** with any non-obvious decisions made, then append a one-line gist to INDEX.md's **Decisions So Far** (`{NN}: {gist}`).
+6. If this ticket introduced or clarified domain terms and the project keeps a `CONTEXT.md` glossary, append them (`**{term}** — {one-line definition}`).
+7. Report: tickets remaining, and what the next frontier ticket is.
+8. Finish with:
 
 > **Ticket {NN} done.** Commit this slice, then `/clear` and run `/next-ticket` in a fresh session for the next one.
 
