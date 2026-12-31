@@ -203,9 +203,9 @@ Ran but FAIL? Still cannot stop.
 ├── commands/
 │   ├── precommit.md            ← /precommit slash command (documents output format + stop-guard contract)
 │   ├── precommit.sh            ← /precommit execution script (tracked project override → tech-stack detection → lint/build/test, or generic mode; outputs PRECOMMIT_STATUS= / PRECOMMIT_MODE=)
-│   ├── plan.md                 ← /plan single-session planning; on "approved" a code plan is saved and implemented with no further question (+ ticket decomposition on request, --from-map collapse, CONTEXT.md glossary)
+│   ├── plan.md                 ← /plan single-session planning; on "approved" a code plan is saved and implemented with no further question, then review-judge runs before /precommit (+ ticket decomposition on request, --from-map collapse, CONTEXT.md glossary)
 │   ├── map.md                  ← /map multi-session decision map: destination, fog of war, decision tickets → hands off to /plan --from-map
-│   ├── next-ticket.md          ← /next-ticket pick up next unblocked ticket (one slice per session)
+│   ├── next-ticket.md          ← /next-ticket pick up next unblocked ticket (one slice per session; review-judge in ticket mode before /precommit)
 │   ├── handoff.md              ← /handoff before /clear: updates the branch plan's `## Handoff` section if a plan exists, else writes a git-ignored handoff file; reports the path
 │   ├── prompt.md               ← /prompt guided wizard: collects type/goal/files/scope/done-when, builds AI-ready task prompt via prompt-template.sh
 │   ├── incident.md             ← /incident evidence-first root cause: UTC-normalise every source, ≥3 hypotheses each with a kill test, verify the fix is deployed, reproduce with a failing test before repairing
@@ -217,6 +217,7 @@ Ran but FAIL? Still cannot stop.
 │   ├── parallel-design-agents/SKILL.md ← multi-agent workflow to explore different design options
 │   ├── preflight/SKILL.md      ← environment verification checklist before starting work
 │   ├── reviewer-rules/SKILL.md ← single source for the L1/L2/L3 review protocol (used by /ground + /deliver)
+│   ├── review-judge/SKILL.md   ← after a /plan implementation or one /next-ticket slice, before /precommit: a reviewer subagent then a judge subagent, both one model tier below the main agent, see only the diff + the plan's Constraints/How It Fails (never Chosen Direction; the judge never sees the reviewer's notes); verdicts relayed verbatim, then the main agent fixes what was upheld. Claude Code only, no self-review fallback. `[unverified]` until a first real run
 │   └── deliver/SKILL.md        ← /deliver (was /ship until 2026-12-02 — Claude Code reserves that name) test → L1/L2/L3 review → commit → push → open MR/PR (forge-routed; MR on by default, `--no-mr` / `--release[=name]` / `--target` flip it per run) → watch that push's pipeline and fix it until it settles, then answer the MR/PR's unresolved review threads (`--no-watch` to skip); a UI change gets a dev-server screenshot in the GitLab MR body (Step 4.7, `--no-screenshot` to skip)
 │   └── deliver/pipeline-watch.sh ← /deliver Step 6: polls the pipelines of ONE sha until they settle, prints failed jobs + log tails and `PIPELINE_STATUS=`; once green it reads the MR/PR's review threads (`threads` when one is unanswered); `retry` re-runs a job once per sha; `reply` answers a thread (there is no resolve)
 ├── hooks/
